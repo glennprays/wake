@@ -7,7 +7,7 @@
 .pub/
 build/
 *.lock.bak
-pubspec.lock        # app (not a published package) — but keep if you prefer pinned CI
+# pubspec.lock is committed (this is an app, not a published package) — reproducible builds
 **/*.g.dart.bak
 coverage/
 
