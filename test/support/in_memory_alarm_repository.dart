@@ -41,4 +41,14 @@ class InMemoryAlarmRepository implements AlarmRepository {
 
   @override
   int allocateOsAlarmId() => ++_counter;
+
+  bool _onboarded = false;
+
+  @override
+  bool isOnboarded() => _onboarded;
+
+  @override
+  Future<void> setOnboarded() async {
+    _onboarded = true;
+  }
 }

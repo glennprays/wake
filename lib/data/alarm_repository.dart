@@ -110,6 +110,19 @@ class AlarmRepository {
     return next;
   }
 
+  // ─── Onboarding flag ───────────────────────────────────────────────────────
+
+  static const _onboardedKey = 'onboarded';
+
+  /// Returns true once [setOnboarded] has been called (i.e. the user has
+  /// completed the first-run permissions flow).
+  bool isOnboarded() => _metaBox.get(_onboardedKey) as bool? ?? false;
+
+  /// Marks onboarding as complete. Idempotent.
+  Future<void> setOnboarded() async {
+    await _metaBox.put(_onboardedKey, true);
+  }
+
   // ─── Internal helpers ──────────────────────────────────────────────────────
 
   /// Hive may deserialize box values with [dynamic]-keyed maps (and lists
