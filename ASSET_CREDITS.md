@@ -13,17 +13,20 @@ All bundled assets are free-to-embed. This file is the source of truth for licen
 > Source: https://www.fontshare.com/fonts/clash-display · https://www.fontshare.com/fonts/general-sans
 
 ## Sounds (Wake tones)
-Placeholder royalty-free / CC0 looping tones, bundled under the design names until final
-audio is provided. **Each entry must list the exact source URL + license before shipping.**
+CC0 wake tones bundled under `assets/sounds/` (HQ-mp3 previews from Freesound) and declared
+in `pubspec.yaml`. All are Creative Commons 0 — **no attribution required** (credited here
+as courtesy only).
 
-| Sound id | Display name | Source | License |
-|---|---|---|---|
-| `pulse` | Pulse | _TBD (CC0 — to source)_ | CC0 |
-| `dawn_chorus` | Dawn Chorus | _TBD (CC0 — to source)_ | CC0 |
-| `sonar` | Sonar | _TBD (CC0 — to source)_ | CC0 |
-| `ascend` | Ascend | _TBD (CC0 — to source)_ | CC0 |
-| `tremor` | Tremor | _TBD (CC0 — to source)_ | CC0 |
-| `beacon` | Beacon | _TBD (CC0 — to source)_ | CC0 |
+| Sound id | Display name | Title | Author | Source | License |
+|---|---|---|---|---|---|
+| `pulse` | Pulse | 16 bit Klaxon / Alarm Synth Loop | Andygun11 | https://freesound.org/s/808538/ | CC0 1.0 |
+| `dawn_chorus` | Dawn Chorus | Dawn Chorus Birdsong | squashy555 | https://freesound.org/s/573080/ | CC0 1.0 |
+| `sonar` | Sonar | Submarine Sonar | Breviceps | https://freesound.org/s/493162/ | CC0 1.0 |
+| `ascend` | Ascend | Dubstep Riser 1 [142bpm] | deadrobotmusic | https://freesound.org/s/750603/ | CC0 1.0 |
+| `tremor` | Tremor | Trembling Low Frequency Rumble | vladislavzh | https://freesound.org/s/735011/ | CC0 1.0 |
+| `beacon` | Beacon | Emergency alarm with Reverb | Rvgerxini | https://freesound.org/s/463690/ | CC0 1.0 |
 
-> Only CC0 / public-domain audio (e.g. freesound.org CC0, Pixabay, mixkit) goes here.
-> Fill in source + license per row when the file is added (Phase 8).
+> Each file is the Freesound HQ-mp3 preview (128 kbps MPEG layer III) of the listed sound.
+> Only CC0 / public-domain audio (e.g. freesound.org CC0, Pixabay, Mixkit) goes here.
+> `dawn_chorus` is the full ~8-min recording shipped as-is; it can be trimmed to a shorter
+> loop later if desired.
