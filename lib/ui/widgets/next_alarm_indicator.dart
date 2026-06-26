@@ -12,6 +12,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:timezone/timezone.dart' as tz;
 import 'package:wake/state/clock_provider.dart';
 import 'package:wake/state/next_alarm_provider.dart';
 import 'package:wake/theme/tokens.dart' as tok;
@@ -26,19 +27,30 @@ class NextAlarmIndicator extends ConsumerWidget {
     // the countdown is consistent (and deterministic under test/goldens) rather
     // than mixing in a real-time DateTime.now().
     final now = ref.watch(clockProvider)().toUtc();
-    return _IndicatorContent(nextAlarm: nextAlarm, now: now);
+    // Use the injected timezone location so the absolute banner (24 h+) renders
+    // wall time in the configured zone rather than the host's system locale.
+    final location = ref.watch(timezoneLocationProvider)();
+    return _IndicatorContent(nextAlarm: nextAlarm, now: now, location: location);
   }
 }
 
-/// Pure display widget — accepts [NextAlarm?] and the current instant directly
-/// so it is testable without providers.
+/// Pure display widget — accepts [NextAlarm?], the current instant, and the
+/// timezone location directly so it is testable without providers.
 class _IndicatorContent extends StatelessWidget {
-  const _IndicatorContent({required this.nextAlarm, required this.now});
+  const _IndicatorContent({
+    required this.nextAlarm,
+    required this.now,
+    required this.location,
+  });
 
   final NextAlarm? nextAlarm;
 
   /// Current instant (UTC) from the injected clock — never `DateTime.now()`.
   final DateTime now;
+
+  /// Timezone location from [timezoneLocationProvider] — used by
+  /// [_AbsoluteBanner] to convert [NextAlarm.fireAtUtc] to wall time.
+  final tz.Location location;
 
   @override
   Widget build(BuildContext context) {
@@ -53,7 +65,7 @@ class _IndicatorContent extends StatelessWidget {
     if (delta.inHours < 24) {
       return _RelativeBanner(delta: delta);
     }
-    return _AbsoluteBanner(fireAtUtc: nextAlarm!.fireAtUtc);
+    return _AbsoluteBanner(fireAtUtc: nextAlarm!.fireAtUtc, location: location);
   }
 }
 
@@ -105,15 +117,19 @@ class _RelativeBanner extends StatelessWidget {
 }
 
 class _AbsoluteBanner extends StatelessWidget {
-  const _AbsoluteBanner({required this.fireAtUtc});
+  const _AbsoluteBanner({required this.fireAtUtc, required this.location});
 
   final DateTime fireAtUtc;
+
+  /// Timezone location injected from [timezoneLocationProvider] — used to
+  /// convert [fireAtUtc] to wall time consistently with the rest of Home.
+  final tz.Location location;
 
   static const _days = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 
   @override
   Widget build(BuildContext context) {
-    final local = fireAtUtc.toLocal();
+    final local = tz.TZDateTime.from(fireAtUtc, location);
     final dayAbbr = _days[local.weekday - 1];
     final h = local.hour.toString().padLeft(2, '0');
     final m = local.minute.toString().padLeft(2, '0');
