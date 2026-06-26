@@ -12,6 +12,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:wake/state/clock_provider.dart';
 import 'package:wake/state/next_alarm_provider.dart';
 import 'package:wake/theme/tokens.dart' as tok;
 

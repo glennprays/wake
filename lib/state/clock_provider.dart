@@ -1,7 +1,24 @@
-/// Injectable clock for the ringing controller.
+/// The app's single canonical injectable clock.
 ///
-/// Provides [DateTime.now] (UTC) by default. Override in tests with a fixed
-/// [DateTime] to make [RingingSession.startedAt] deterministic.
+/// [clockProvider] returns a [WakeClock] — a zero-arg function yielding the
+/// current wall-clock instant as a local [DateTime] (`DateTime.now()`). It is
+/// the **one** clock seam in the app: the ringing controller/screen, the
+/// next-alarm computation, and the Home indicators all read it, so a single
+/// test override pins time everywhere deterministically.
+///
+/// ## Contract
+/// `clockProvider()` yields a **local** `DateTime` (not UTC). Callers convert as
+/// they need:
+///   * need UTC?           → `clockProvider()().toUtc()`
+///   * need a zoned instant? → `tz.TZDateTime.from(clockProvider()(), location)`
+///     with the separate `timezoneLocationProvider`.
+/// Keeping zone resolution out of the clock is deliberate — the clock answers
+/// "what instant is it", the location provider answers "in which zone".
+///
+/// Override in tests with a fixed [DateTime] to make time deterministic:
+/// ```dart
+/// clockProvider.overrideWith((ref) => () => DateTime.utc(2026, 1, 15, 6, 0))
+/// ```
 library;
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -11,6 +28,6 @@ part 'clock_provider.g.dart';
 /// A zero-argument function that returns the current wall-clock time.
 typedef WakeClock = DateTime Function();
 
-/// Provides `() => DateTime.now().toUtc()` in production.
+/// Provides `() => DateTime.now()` (local wall clock) in production.
 @Riverpod(keepAlive: true)
-WakeClock clock(Ref ref) => () => DateTime.now().toUtc();
+WakeClock clock(Ref ref) => DateTime.now;

@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:wake/models/alarm_models.dart';
+import 'package:wake/state/clock_provider.dart';
 import 'package:wake/state/group_list_provider.dart';
 import 'package:wake/state/next_alarm_provider.dart';
 import 'package:wake/theme/tokens.dart' as tok;

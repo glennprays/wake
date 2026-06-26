@@ -10,6 +10,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:wake/models/alarm_models.dart';
 import 'package:wake/services/scheduling_planner.dart';
+import 'package:wake/state/clock_provider.dart';
 import 'package:wake/state/group_list_provider.dart';
 
 part 'next_alarm_provider.g.dart';
@@ -51,18 +52,11 @@ class NextAlarm {
       'NextAlarm(fireAtUtc: $fireAtUtc, groupId: $groupId, label: $label)';
 }
 
-/// Returns a factory for the current wall-clock instant.
-///
-/// Defaults to [DateTime.now]. Override in tests with a fixed lambda:
-/// ```dart
-/// clockProvider.overrideWith((ref) => () => DateTime(2026, 1, 15, 6, 0))
-/// ```
-@riverpod
-DateTime Function() clock(Ref ref) => DateTime.now;
-
 /// Returns a factory for the current timezone [tz.Location].
 ///
-/// Defaults to `() => tz.local`. Override in tests with a known location:
+/// Kept separate from the canonical [clockProvider] (clock answers "what
+/// instant", this answers "in which zone"). Defaults to `() => tz.local`.
+/// Override in tests with a known location:
 /// ```dart
 /// timezoneLocationProvider.overrideWith((ref) => () => tz.getLocation('UTC'))
 /// ```

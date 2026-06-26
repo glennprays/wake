@@ -129,7 +129,8 @@ class RingingController extends _$RingingController {
     );
 
     final position = ringPositionFor(group, firingAlarmId);
-    final now = ref.read(clockProvider)();
+    // startedAt is stored in UTC; the canonical clock is local, so convert.
+    final now = ref.read(clockProvider)().toUtc();
 
     state = RingingSession(
       group: group,

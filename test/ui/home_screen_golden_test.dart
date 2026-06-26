@@ -31,6 +31,7 @@ import 'package:wake/models/alarm_models.dart';
 import 'package:wake/services/fake_alarm_scheduler.dart';
 import 'package:wake/state/alarm_repository_provider.dart';
 import 'package:wake/state/alarm_scheduler_provider.dart';
+import 'package:wake/state/clock_provider.dart';
 import 'package:wake/state/next_alarm_provider.dart';
 import 'package:wake/theme/app_theme.dart';
 import 'package:wake/ui/home/home_screen.dart';

@@ -101,7 +101,10 @@ class _RingingScreenState extends ConsumerState<RingingScreen>
     super.initState();
 
     // Read the injected clock so tests can pin the displayed status time.
-    _statusTime = ref.read(clockProvider)();
+    // The canonical clock is local; this screen still shows UTC (the live
+    // periodic tick below also uses UTC). Converting the status clock to local
+    // is the next reliability follow-up — keep them consistent for now.
+    _statusTime = ref.read(clockProvider)().toUtc();
 
     _sunriseCtrl = AnimationController(
       duration: tok.sunriseDuration,
