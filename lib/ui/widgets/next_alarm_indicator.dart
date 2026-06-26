@@ -21,23 +21,29 @@ class NextAlarmIndicator extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final nextAlarm = ref.watch(nextAlarmProvider);
-    return _IndicatorContent(nextAlarm: nextAlarm);
+    // Use the same injected clock the provider used to compute fireAtUtc, so
+    // the countdown is consistent (and deterministic under test/goldens) rather
+    // than mixing in a real-time DateTime.now().
+    final now = ref.watch(clockProvider)().toUtc();
+    return _IndicatorContent(nextAlarm: nextAlarm, now: now);
   }
 }
 
-/// Pure display widget — accepts [NextAlarm?] directly so it is testable
-/// without providers.
+/// Pure display widget — accepts [NextAlarm?] and the current instant directly
+/// so it is testable without providers.
 class _IndicatorContent extends StatelessWidget {
-  const _IndicatorContent({required this.nextAlarm});
+  const _IndicatorContent({required this.nextAlarm, required this.now});
 
   final NextAlarm? nextAlarm;
+
+  /// Current instant (UTC) from the injected clock — never `DateTime.now()`.
+  final DateTime now;
 
   @override
   Widget build(BuildContext context) {
     if (nextAlarm == null) {
       return _NoAlarmBanner();
     }
-    final now = DateTime.now().toUtc();
     final delta = nextAlarm!.fireAtUtc.difference(now);
     if (delta.isNegative) {
       // All alarms fired — treat as nothing armed for display purposes.

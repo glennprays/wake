@@ -17,6 +17,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:timezone/timezone.dart' as tz;
 import 'package:wake/models/alarm_models.dart';
 import 'package:wake/state/group_list_provider.dart';
 import 'package:wake/state/next_alarm_provider.dart';
@@ -75,9 +76,14 @@ class _HomeBody extends ConsumerWidget {
       final sorted = List<Alarm>.from(ladderGroup.alarms)
         ..sort((a, b) => a.timeMinutes.compareTo(b.timeMinutes));
 
-      // Find the index of the alarm that fires at or after local "now".
-      final nowMinutes =
-          DateTime.now().hour * 60 + DateTime.now().minute;
+      // Find the index of the alarm that fires at or after wall-clock "now",
+      // using the injected clock + zone (same as nextAlarmProvider) so the
+      // rotation is deterministic under tests/goldens rather than real-time.
+      final tzNow = tz.TZDateTime.from(
+        ref.watch(clockProvider)(),
+        ref.watch(timezoneLocationProvider)(),
+      );
+      final nowMinutes = tzNow.hour * 60 + tzNow.minute;
       int heroIndex = 0;
       for (var i = 0; i < sorted.length; i++) {
         if (sorted[i].timeMinutes >= nowMinutes) {
