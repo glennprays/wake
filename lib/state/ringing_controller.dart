@@ -159,6 +159,9 @@ class RingingController extends _$RingingController {
     final session = state;
     if (session == null) return;
 
+    // The alarm is handled (snoozed), not ignored — cancel the auto-silence
+    // timer so it can't later mark this session `missed`.
+    _cancelTimer();
     final scheduler = await ref.read(alarmSchedulerProvider.future);
     await scheduler.snooze(
       alarm: session.alarm,

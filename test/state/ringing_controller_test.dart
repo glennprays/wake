@@ -237,6 +237,21 @@ void main() {
     // ── snooze ────────────────────────────────────────────────────────────────
 
     group('snooze', () {
+      test('snooze cancels the auto-silence timer so a snoozed alarm is '
+          'not later marked missed', () async {
+        final (:container, :scheduler, :timerFactory) = _makeRig();
+        final notifier = container.read(ringingControllerProvider.notifier);
+
+        notifier.present(group: _group, firingAlarmId: 'alarm1');
+        await notifier.snooze();
+
+        expect(timerFactory.wasCancelled, isTrue);
+        // Firing the (cancelled) timer must not flip the session to missed.
+        timerFactory.fire();
+        expect(container.read(ringingControllerProvider)?.missed, isFalse);
+        expect(container.read(ringingControllerProvider)?.snoozed, isTrue);
+      });
+
       test('snooze calls scheduler.snooze with the session alarm and '
           'group snooze duration', () async {
         final (:container, :scheduler, :timerFactory) = _makeRig();
