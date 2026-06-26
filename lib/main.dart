@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:wake/bootstrap.dart';
 
-void main() {
+Future<void> main() async {
+  // Initialize the timezone db, device local zone, and the alarm backend
+  // before the first frame (see lib/bootstrap.dart). UI lands in later phases.
+  await bootstrapWake();
   runApp(const MyApp());
 }
 

@@ -26,6 +26,15 @@ import 'package:wake/services/alarm_settings_mapper.dart';
 import 'package:wake/services/exact_alarm_permission.dart';
 import 'package:wake/services/scheduling_planner.dart';
 
+/// Initializes the `alarm` plugin backend: opens its storage and reschedules
+/// any alarms it persisted before the process died (its own re-arm pass).
+///
+/// Exposed here so the sole `package:alarm` dependency stays inside the
+/// scheduler layer — the app bootstrap calls this instead of importing the OS
+/// alarm API directly (ADR 0001 seam). Call once during startup, after the
+/// timezone database is initialized.
+Future<void> initAlarmBackend() => ap.Alarm.init();
+
 /// Thin seam over the `alarm` plugin's static calls.
 ///
 /// Lets the scheduler's orchestration (permission gating, idempotent
