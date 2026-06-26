@@ -382,4 +382,44 @@ void main() {
       expect(find.text('STOP'), findsOneWidget);
     });
   });
+
+  // ── 7. snoozeEnabled gating ───────────────────────────────────────────────
+
+  group('snoozeEnabled gating', () {
+    testWidgets(
+        'snooze-disabled group hides SNOOZE button but keeps STOP and '
+        '"stop all remaining"', (tester) async {
+      final group = _testGroup().copyWith(snoozeEnabled: false);
+
+      await _present(
+        tester,
+        FakeAlarmScheduler(),
+        FakeTimerFactory(),
+        group: group,
+        alarmId: 'a2',
+      );
+
+      // SNOOZE must not appear at all when snoozeEnabled is false.
+      expect(find.textContaining('SNOOZE'), findsNothing);
+
+      // STOP still reachable.
+      expect(find.text('STOP'), findsOneWidget);
+
+      // "I'm up — stop all remaining" still reachable — user is never trapped.
+      expect(find.textContaining("I'm up"), findsOneWidget);
+    });
+
+    testWidgets('snooze-enabled group (default) shows SNOOZE button',
+        (tester) async {
+      await _present(
+        tester,
+        FakeAlarmScheduler(),
+        FakeTimerFactory(),
+        group: _testGroup(), // snoozeEnabled defaults to true
+        alarmId: 'a2',
+      );
+
+      expect(find.text('SNOOZE 5'), findsOneWidget);
+    });
+  });
 }

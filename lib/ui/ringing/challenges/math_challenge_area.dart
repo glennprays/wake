@@ -22,19 +22,6 @@ import 'package:wake/services/wake_challenges.dart';
 import 'package:wake/state/ringing_controller.dart';
 import 'package:wake/theme/tokens.dart' as tok;
 
-// ─── On-dawn text palette (DESIGN_BRIEF §1 "on-dawn text") ───────────────────
-
-/// Eyebrow / section-header text — warm-white .82 opacity.
-const Color _onDawnEyebrow = Color.fromARGB(209, 255, 246, 239);
-
-/// Key background — warm-white rgba(255,246,239, 0.08).
-/// 0.08 × 255 = 20.4 → 20 = 0x14
-const Color _keyBg = Color.fromARGB(20, 255, 246, 239);
-
-/// Key border — warm-white rgba(255,246,239, 0.20).
-/// 0.20 × 255 = 51 = 0x33
-const Color _keyBorder = Color.fromARGB(51, 255, 246, 239);
-
 // ─── MathChallengeArea ────────────────────────────────────────────────────────
 
 /// Seam-contract widget that shows the math equation + keypad dismiss flow.
@@ -130,7 +117,7 @@ class _MathChallengeAreaState extends State<MathChallengeArea>
 
   @override
   Widget build(BuildContext context) {
-    final snoozeMinutes = widget.session.group.snoozeDuration.inMinutes;
+    final group = widget.session.group;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -140,7 +127,7 @@ class _MathChallengeAreaState extends State<MathChallengeArea>
         Text(
           'Solve to stop',
           textAlign: TextAlign.center,
-          style: tok.sectionHeader(size: 11, color: _onDawnEyebrow),
+          style: tok.sectionHeader(size: 11, color: tok.onDawnEyebrow),
         ),
         const SizedBox(height: 16),
         // ── Equation ──────────────────────────────────────────────────────
@@ -156,29 +143,30 @@ class _MathChallengeAreaState extends State<MathChallengeArea>
         // ── 3-col keypad ──────────────────────────────────────────────────
         _MathKeypad(onKey: _onKey),
         const SizedBox(height: 14),
-        // ── SNOOZE (always reachable) ─────────────────────────────────────
-        SizedBox(
-          height: 56,
-          child: OutlinedButton(
-            onPressed: widget.onSnooze,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: tok.onDawnWarm,
-              side: const BorderSide(color: tok.border16, width: 1.5),
-              shape: const RoundedRectangleBorder(
-                borderRadius: BorderRadius.all(Radius.circular(tok.radius11)),
+        // ── SNOOZE — hidden when group.snoozeEnabled is false ─────────────
+        if (group.snoozeEnabled)
+          SizedBox(
+            height: 56,
+            child: OutlinedButton(
+              onPressed: widget.onSnooze,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: tok.onDawnWarm,
+                side: const BorderSide(color: tok.border16, width: 1.5),
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(tok.radius11)),
+                ),
+                backgroundColor: Colors.transparent,
+                elevation: 0,
+                shadowColor: Colors.transparent,
               ),
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              shadowColor: Colors.transparent,
-            ),
-            child: Text(
-              'SNOOZE $snoozeMinutes',
-              style: tok.buttonStyle(size: 13, color: tok.onDawnWarm).copyWith(
-                letterSpacing: 13 * tok.lsArmedOff,
+              child: Text(
+                'SNOOZE ${group.snoozeDuration.inMinutes}',
+                style: tok.buttonStyle(size: 13, color: tok.onDawnWarm).copyWith(
+                  letterSpacing: 13 * tok.lsArmedOff,
+                ),
               ),
             ),
           ),
-        ),
       ],
     );
   }
@@ -295,8 +283,8 @@ class _KeyButton extends StatelessWidget {
         height: 50,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: _keyBg,
-          border: Border.all(color: _keyBorder),
+          color: tok.onDawnKeyBg,
+          border: Border.all(color: tok.onDawnKeyBorder),
           borderRadius: BorderRadius.circular(tok.radius9),
         ),
         child: Text(

@@ -31,15 +31,6 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:wake/state/ringing_controller.dart';
 import 'package:wake/theme/tokens.dart' as tok;
 
-// ─── On-dawn text palette (DESIGN_BRIEF §1 "on-dawn text") ───────────────────
-
-const Color _onDawnEyebrow = Color.fromARGB(209, 255, 246, 239); // .82
-const Color _onDawnBody = Color.fromARGB(184, 255, 246, 239); // .72
-const Color _onDawnHint = Color.fromARGB(128, 255, 246, 239); // .50
-
-/// Scanline glow color — warm-white at half opacity.
-const Color _scanlineGlow = Color.fromARGB(127, 255, 246, 239);
-
 // ─── ScanChallengeArea ────────────────────────────────────────────────────────
 
 /// Seam-contract widget: QR viewfinder + camera permission + simulate tap.
@@ -156,7 +147,7 @@ class _ScanChallengeAreaState extends State<ScanChallengeArea>
 
   @override
   Widget build(BuildContext context) {
-    final snoozeMinutes = widget.session.group.snoozeDuration.inMinutes;
+    final group = widget.session.group;
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
 
     return Column(
@@ -167,7 +158,7 @@ class _ScanChallengeAreaState extends State<ScanChallengeArea>
         Text(
           'Scan your code to stop',
           textAlign: TextAlign.center,
-          style: tok.sectionHeader(size: 11, color: _onDawnEyebrow),
+          style: tok.sectionHeader(size: 11, color: tok.onDawnEyebrow),
         ),
         const SizedBox(height: 16),
         // ── Viewfinder — tap triggers simulate ────────────────────────────
@@ -196,7 +187,7 @@ class _ScanChallengeAreaState extends State<ScanChallengeArea>
               child: Text(
                 'Enable camera ›',
                 textAlign: TextAlign.center,
-                style: tok.captionStyle(color: _onDawnBody),
+                style: tok.captionStyle(color: tok.onDawnBody),
               ),
             ),
           ),
@@ -204,32 +195,33 @@ class _ScanChallengeAreaState extends State<ScanChallengeArea>
         Text(
           'tap viewfinder to simulate',
           textAlign: TextAlign.center,
-          style: tok.captionStyle(color: _onDawnHint),
+          style: tok.captionStyle(color: tok.onDawnHint),
         ),
         const SizedBox(height: 16),
-        // ── SNOOZE (always reachable) ─────────────────────────────────────
-        SizedBox(
-          height: 56,
-          child: OutlinedButton(
-            onPressed: widget.onSnooze,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: tok.onDawnWarm,
-              side: const BorderSide(color: tok.border16, width: 1.5),
-              shape: const RoundedRectangleBorder(
-                borderRadius: BorderRadius.all(Radius.circular(tok.radius11)),
+        // ── SNOOZE — hidden when group.snoozeEnabled is false ─────────────
+        if (group.snoozeEnabled)
+          SizedBox(
+            height: 56,
+            child: OutlinedButton(
+              onPressed: widget.onSnooze,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: tok.onDawnWarm,
+                side: const BorderSide(color: tok.border16, width: 1.5),
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(tok.radius11)),
+                ),
+                backgroundColor: Colors.transparent,
+                elevation: 0,
+                shadowColor: Colors.transparent,
               ),
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              shadowColor: Colors.transparent,
-            ),
-            child: Text(
-              'SNOOZE $snoozeMinutes',
-              style: tok.buttonStyle(size: 13, color: tok.onDawnWarm).copyWith(
-                letterSpacing: 13 * tok.lsArmedOff,
+              child: Text(
+                'SNOOZE ${group.snoozeDuration.inMinutes}',
+                style: tok.buttonStyle(size: 13, color: tok.onDawnWarm).copyWith(
+                  letterSpacing: 13 * tok.lsArmedOff,
+                ),
               ),
             ),
           ),
-        ),
       ],
     );
   }
@@ -314,7 +306,7 @@ class _ScanLine extends StatelessWidget {
         color: tok.onDawnWarm,
         borderRadius: BorderRadius.circular(tok.radius2),
         boxShadow: const [
-          BoxShadow(color: _scanlineGlow, blurRadius: 8, spreadRadius: 2),
+          BoxShadow(color: tok.onDawnScanlineGlow, blurRadius: 8, spreadRadius: 2),
         ],
       ),
     );

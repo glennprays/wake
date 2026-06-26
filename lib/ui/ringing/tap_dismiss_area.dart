@@ -16,9 +16,6 @@ import 'package:flutter/material.dart';
 import 'package:wake/state/ringing_controller.dart';
 import 'package:wake/theme/tokens.dart' as tok;
 
-// On-dawn text at graded opacities (DESIGN_BRIEF §1 "on-dawn text").
-const Color _caption = Color.fromARGB(153, 255, 246, 239); // onDawnWarm .60
-
 /// SNOOZE + STOP pair for tap-dismiss mode.
 class TapDismissArea extends StatelessWidget {
   const TapDismissArea({
@@ -34,7 +31,7 @@ class TapDismissArea extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final snoozeMinutes = session.group.snoozeDuration.inMinutes;
+    final group = session.group;
     final pos = session.position;
     final hasNext = pos.nextAlarm != null;
 
@@ -42,30 +39,32 @@ class TapDismissArea extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        // ── SNOOZE (outline) ──────────────────────────────────────────────
-        SizedBox(
-          height: 56,
-          child: OutlinedButton(
-            onPressed: onSnooze,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: tok.onDawnWarm,
-              side: const BorderSide(color: tok.border16, width: 1.5),
-              shape: const RoundedRectangleBorder(
-                borderRadius: BorderRadius.all(Radius.circular(tok.radius11)),
+        // ── SNOOZE (outline) — hidden when group.snoozeEnabled is false ───
+        if (group.snoozeEnabled) ...[
+          SizedBox(
+            height: 56,
+            child: OutlinedButton(
+              onPressed: onSnooze,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: tok.onDawnWarm,
+                side: const BorderSide(color: tok.border16, width: 1.5),
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(tok.radius11)),
+                ),
+                backgroundColor: Colors.transparent,
+                elevation: 0,
+                shadowColor: Colors.transparent,
               ),
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              shadowColor: Colors.transparent,
-            ),
-            child: Text(
-              'SNOOZE $snoozeMinutes',
-              style: tok.buttonStyle(size: 13, color: tok.onDawnWarm).copyWith(
-                letterSpacing: 13 * tok.lsArmedOff,
+              child: Text(
+                'SNOOZE ${group.snoozeDuration.inMinutes}',
+                style: tok.buttonStyle(size: 13, color: tok.onDawnWarm).copyWith(
+                  letterSpacing: 13 * tok.lsArmedOff,
+                ),
               ),
             ),
           ),
-        ),
-        const SizedBox(height: 10),
+          const SizedBox(height: 10),
+        ],
         // ── STOP (filled warm-white) ──────────────────────────────────────
         SizedBox(
           height: 56,
@@ -96,7 +95,7 @@ class TapDismissArea extends StatelessWidget {
             'silences this alarm only — '
             '${_fmtTime(pos.nextAlarm!.hour, pos.nextAlarm!.minute)} still rings',
             textAlign: TextAlign.center,
-            style: tok.captionStyle(color: _caption),
+            style: tok.captionStyle(color: tok.onDawnSubCaption),
           ),
         ],
       ],

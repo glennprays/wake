@@ -28,16 +28,6 @@ import 'package:wake/services/wake_challenges.dart';
 import 'package:wake/state/ringing_controller.dart';
 import 'package:wake/theme/tokens.dart' as tok;
 
-// ─── On-dawn text palette (DESIGN_BRIEF §1 "on-dawn text") ───────────────────
-
-const Color _onDawnEyebrow = Color.fromARGB(209, 255, 246, 239); // .82
-const Color _onDawnBody = Color.fromARGB(184, 255, 246, 239); // .72
-const Color _onDawnHint = Color.fromARGB(128, 255, 246, 239); // .50
-
-/// Progress track — warm-white rgba(255,246,239, 0.16).
-/// 0.16 × 255 = 40.8 → 41 = 0x29
-const Color _shakeTrack = Color.fromARGB(41, 255, 246, 239);
-
 // ─── ShakeChallengeArea ───────────────────────────────────────────────────────
 
 /// Seam-contract widget that shows the shake progress bar + simulate affordance.
@@ -154,7 +144,7 @@ class _ShakeChallengeAreaState extends State<ShakeChallengeArea> {
 
   @override
   Widget build(BuildContext context) {
-    final snoozeMinutes = widget.session.group.snoozeDuration.inMinutes;
+    final group = widget.session.group;
     final progressValue = _progress.progress;
 
     return Column(
@@ -165,7 +155,7 @@ class _ShakeChallengeAreaState extends State<ShakeChallengeArea> {
         Text(
           'Shake to stop',
           textAlign: TextAlign.center,
-          style: tok.sectionHeader(size: 11, color: _onDawnEyebrow),
+          style: tok.sectionHeader(size: 11, color: tok.onDawnEyebrow),
         ),
         const SizedBox(height: 14),
         // ── Status copy ───────────────────────────────────────────────────
@@ -175,7 +165,7 @@ class _ShakeChallengeAreaState extends State<ShakeChallengeArea> {
             child: Text(
               'Shake — keep going',
               textAlign: TextAlign.center,
-              style: tok.bodyStyle(size: 15, color: _onDawnBody),
+              style: tok.bodyStyle(size: 15, color: tok.onDawnBody),
             ),
           ),
         // ── Progress bar ──────────────────────────────────────────────────
@@ -191,34 +181,35 @@ class _ShakeChallengeAreaState extends State<ShakeChallengeArea> {
             child: Text(
               'tap to simulate motion',
               textAlign: TextAlign.center,
-              style: tok.captionStyle(color: _onDawnHint),
+              style: tok.captionStyle(color: tok.onDawnHint),
             ),
           ),
         ),
         const SizedBox(height: 14),
-        // ── SNOOZE (always reachable) ─────────────────────────────────────
-        SizedBox(
-          height: 56,
-          child: OutlinedButton(
-            onPressed: widget.onSnooze,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: tok.onDawnWarm,
-              side: const BorderSide(color: tok.border16, width: 1.5),
-              shape: const RoundedRectangleBorder(
-                borderRadius: BorderRadius.all(Radius.circular(tok.radius11)),
+        // ── SNOOZE — hidden when group.snoozeEnabled is false ─────────────
+        if (group.snoozeEnabled)
+          SizedBox(
+            height: 56,
+            child: OutlinedButton(
+              onPressed: widget.onSnooze,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: tok.onDawnWarm,
+                side: const BorderSide(color: tok.border16, width: 1.5),
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(tok.radius11)),
+                ),
+                backgroundColor: Colors.transparent,
+                elevation: 0,
+                shadowColor: Colors.transparent,
               ),
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              shadowColor: Colors.transparent,
-            ),
-            child: Text(
-              'SNOOZE $snoozeMinutes',
-              style: tok.buttonStyle(size: 13, color: tok.onDawnWarm).copyWith(
-                letterSpacing: 13 * tok.lsArmedOff,
+              child: Text(
+                'SNOOZE ${group.snoozeDuration.inMinutes}',
+                style: tok.buttonStyle(size: 13, color: tok.onDawnWarm).copyWith(
+                  letterSpacing: 13 * tok.lsArmedOff,
+                ),
               ),
             ),
           ),
-        ),
       ],
     );
   }
@@ -250,7 +241,7 @@ class _ShakeProgressBar extends StatelessWidget {
         builder: (context, value, child) => CustomPaint(
           painter: _ProgressBarPainter(
             progress: value,
-            trackColor: _shakeTrack,
+            trackColor: tok.onDawnShakeTrack,
             fillColor: tok.onDawnWarm,
             radius: tok.radius7,
           ),
