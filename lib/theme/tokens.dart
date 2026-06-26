@@ -59,6 +59,11 @@ const RadialGradient dawnGradient = RadialGradient(
 //   .06 → 0x0F  .08 → 0x14  .10 → 0x1A  .12 → 0x1F  .14 → 0x24
 //   .16 → 0x29  .18 → 0x2E  .20 → 0x33  .22 → 0x38  .50 → 0x80
 
+/// Weekday / weekend separator dot in the day-picker.
+///
+/// `#3a3a3c` — explicitly called out in DESIGN_BRIEF §6 day-picker spec.
+const Color weekendSep = Color(0xFF3A3A3C);
+
 /// Row dividers (in-section).
 const Color border06 = Color(0x0FFFFFFF);
 

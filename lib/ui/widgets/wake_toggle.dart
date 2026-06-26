@@ -19,6 +19,7 @@ class WakeToggle extends StatelessWidget {
     super.key,
     required this.value,
     required this.onChanged,
+    this.showLabels = true,
   });
 
   /// Current armed state.
@@ -26,6 +27,12 @@ class WakeToggle extends StatelessWidget {
 
   /// Called when the user taps the toggle.
   final ValueChanged<bool> onChanged;
+
+  /// Whether to show the ARMED / OFF state label to the left of the track.
+  ///
+  /// Defaults to true (group-row usage). Pass false in settings rows where
+  /// the surrounding context already names the setting.
+  final bool showLabels;
 
   @override
   Widget build(BuildContext context) {
@@ -37,15 +44,16 @@ class WakeToggle extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // ── State label ──────────────────────────────────────────────
-          reduced
-              ? _StateLabel(value: value)
-              : AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 150),
-                  child: _StateLabel(key: ValueKey(value), value: value),
-                ),
-
-          const SizedBox(width: 8),
+          // ── State label (optional) ────────────────────────────────────
+          if (showLabels) ...[
+            reduced
+                ? _StateLabel(value: value)
+                : AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 150),
+                    child: _StateLabel(key: ValueKey(value), value: value),
+                  ),
+            const SizedBox(width: 8),
+          ],
 
           // ── Track + knob ──────────────────────────────────────────────
           reduced
