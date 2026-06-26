@@ -1,0 +1,101 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- ── Wake reliability permissions (build-spec §6, ADR 0003) ──────────────
+         The `alarm` plugin's own manifest also declares these (manifest-merged),
+         but we declare the make-or-break set here explicitly for clarity and so
+         the Play Console exact-alarm / FSI / FGS-type declarations have a clear
+         source of truth.
+
+         Exact alarms: USE_EXACT_ALARM auto-grants for genuine alarm apps;
+         SCHEDULE_EXACT_ALARM is the fallback + the runtime canScheduleExactAlarms
+         check that BLOCKS arming until granted. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+
+    <!-- Lock-screen ring UI over the lock screen (alarm category auto-grants). -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+
+    <!-- Notifications (Android 13+ runtime prompt) for the ring notification. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Re-arm all enabled groups from persistence after a reboot. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- Foreground service that holds the ring. The `alarm` plugin's AlarmService
+         is pinned to foregroundServiceType="mediaPlayback", so we declare the
+         matching MEDIA_PLAYBACK type. ADR 0003 prefers SYSTEM_EXEMPTED for an
+         alarm app; switching to it is a documented (non-blocking) light-fork of
+         the plugin's service and would change the Play FGS-type declaration. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+
+    <!-- Vibration + wake lock for the ring. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- CAMERA — required for the QR-scan wake-proof dismiss mode
+         (build-spec §5, WakeProofType.qr). Declared here so the OS permits the
+         camera at runtime; the actual runtime request is made lazily inside
+         ScanChallengeArea the first time the scan challenge appears — never at
+         install (CLAUDE.md, android-native.md). -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <application
+        android:label="wake"
+        android:name="${applicationName}"
+        android:icon="@mipmap/ic_launcher">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true">
+            <!-- showWhenLocked + turnScreenOn: the full-screen intent launches
+                 this (the single Flutter activity hosting the ringing route), so
+                 these surface the ring UI over the lock screen and wake the
+                 screen (build-spec §6, ADR 0003, .claude/rules/android-native.md).
+                 The `alarm` 5.x INSTALL-ANDROID note says this block is no longer
+                 strictly required because the plugin drives the FSI itself; we
+                 keep it as our spec mandates it and it is belt-and-suspenders. -->
+            <!-- Specifies an Android theme to apply to this Activity as soon as
+                 the Android process has started. This theme is visible to the user
+                 while the Flutter UI initializes. After that, this theme continues
+                 to determine the Window background behind the Flutter UI. -->
+            <meta-data
+              android:name="io.flutter.embedding.android.NormalTheme"
+              android:resource="@style/NormalTheme"
+              />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+
+        <!-- Warning-on-kill notification (Alarm.warningNotificationOnKill / the
+             setWarningNotificationOnKill copy). Required by the `alarm` package's
+             INSTALL-ANDROID Step 4; not declared in the plugin's own manifest. -->
+        <service android:name="com.gdelataillade.alarm.services.NotificationOnKillService" />
+
+        <!-- Don't delete the meta-data below.
+             This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
+        <meta-data
+            android:name="flutterEmbedding"
+            android:value="2" />
+    </application>
+    <!-- Required to query activities that can process text, see:
+         https://developer.android.com/training/package-visibility and
+         https://developer.android.com/reference/android/content/Intent#ACTION_PROCESS_TEXT.
+
+         In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT"/>
+            <data android:mimeType="text/plain"/>
+        </intent>
+    </queries>
+</manifest>
