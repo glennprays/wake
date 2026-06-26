@@ -36,6 +36,15 @@ abstract interface class AlarmScheduler {
   /// must never double-schedule an already-armed group.
   Future<void> rearmAll(List<AlarmGroup> groups);
 
+  /// Silences a single currently-ringing OS alarm by its [osAlarmId].
+  ///
+  /// This stops the foreground-service audio/vibration for that one alarm
+  /// (the `alarm` plugin keeps playing until the alarm is explicitly stopped).
+  /// It is distinct from [disarm]: it touches exactly one OS alarm and leaves
+  /// the rest of the chain — and the group's future recurrence — untouched.
+  /// Idempotent: a no-op if nothing with [osAlarmId] is currently ringing.
+  Future<void> stop(int osAlarmId);
+
   /// Schedules a one-shot re-fire of [alarm] at `now + duration`, independent
   /// of the chain (build-spec §4). Cancels any prior snooze PendingIntent for
   /// this alarm so it never double-rings. [group] supplies the ring/dismiss

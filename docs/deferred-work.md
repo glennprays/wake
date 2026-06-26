@@ -15,6 +15,13 @@ the agreed milestone, or small decisions left to the owner.
   path already exists). Without it, the `alarm` plugin re-arms at the original
   stored instant on boot — correct for same-zone, but DST/tz shifts need the
   recompute. Highest-priority device follow-up.
+- **Native-fire → `present()` bridge** — the platform alarm-fire callback that
+  routes a fired `osAlarmId` to `RingingController.present(...)` is still
+  deferred (needs the `alarm` plugin's ring-stream wired to the controller). The
+  scheduler *seam* is now complete on the silence side: `AlarmScheduler.stop(int
+  osAlarmId)` exists and `RingingController.stop()`/`snooze()` call it so the
+  foreground-service audio is actually stopped on dismiss/snooze. What remains is
+  the inbound fire→`present()` wiring, not the outbound silence.
 - **FGS type** — currently `mediaPlayback` (the plugin default). `systemExempted`
   is the semantically-correct type for an alarm app (ADR 0003) but needs a
   documented light-fork of the plugin's service.

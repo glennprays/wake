@@ -64,6 +64,15 @@ void main() {
     expect(fake.isArmed('g2'), isFalse);
   });
 
+  test('stop records the silenced osAlarmId, in call order', () async {
+    final fake = FakeAlarmScheduler();
+
+    await fake.stop(7);
+    await fake.stop(3);
+
+    expect(fake.stopCalls, [7, 3]);
+  });
+
   test('snooze records alarm, group, and duration', () async {
     final fake = FakeAlarmScheduler();
     final group = makeGroup();
@@ -99,6 +108,7 @@ void main() {
     final group = makeGroup();
     await fake.arm(group);
     await fake.disarm(group);
+    await fake.stop(1);
     await fake.stopAllRemaining(group);
 
     fake.reset();
@@ -106,6 +116,7 @@ void main() {
     expect(fake.armCalls, isEmpty);
     expect(fake.disarmCalls, isEmpty);
     expect(fake.rearmAllCalls, isEmpty);
+    expect(fake.stopCalls, isEmpty);
     expect(fake.snoozeCalls, isEmpty);
     expect(fake.stopAllRemainingCalls, isEmpty);
     expect(fake.armedGroupIds, isEmpty);

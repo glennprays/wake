@@ -189,6 +189,20 @@ void main() {
     });
   });
 
+  group('stop', () {
+    test('silences exactly the given osAlarmId and schedules nothing',
+        () async {
+      final api = _FakeAlarmApi();
+      final sched = makeScheduler(api: api, gate: _FakeGate(true));
+
+      await sched.stop(2);
+
+      // Single-alarm silence: only id 2, not its snooze id, not the chain.
+      expect(api.stopCalls, [2]);
+      expect(api.setCalls, isEmpty);
+    });
+  });
+
   group('snooze', () {
     const alarm = Alarm(id: 'a1', osAlarmId: 1, timeMinutes: 360, order: 0);
 

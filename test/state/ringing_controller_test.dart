@@ -191,22 +191,33 @@ void main() {
     // ── stop ─────────────────────────────────────────────────────────────────
 
     group('stop', () {
-      test('stop clears the session', () {
+      test('stop clears the session', () async {
         final (:container, :scheduler, :timerFactory) = _makeRig();
         final notifier = container.read(ringingControllerProvider.notifier);
 
         notifier.present(group: _group, firingAlarmId: 'alarm1');
-        notifier.stop();
+        await notifier.stop();
 
         expect(container.read(ringingControllerProvider), isNull);
       });
 
-      test('stop cancels the auto-silence timer', () {
+      test('stop silences the ringing alarm through the scheduler', () async {
         final (:container, :scheduler, :timerFactory) = _makeRig();
         final notifier = container.read(ringingControllerProvider.notifier);
 
         notifier.present(group: _group, firingAlarmId: 'alarm1');
-        notifier.stop();
+        await notifier.stop();
+
+        // The single-alarm silence targets the firing alarm's osAlarmId only.
+        expect(scheduler.stopCalls, [_alarm1.osAlarmId]);
+      });
+
+      test('stop cancels the auto-silence timer', () async {
+        final (:container, :scheduler, :timerFactory) = _makeRig();
+        final notifier = container.read(ringingControllerProvider.notifier);
+
+        notifier.present(group: _group, firingAlarmId: 'alarm1');
+        await notifier.stop();
 
         expect(timerFactory.wasCancelled, isTrue);
       });
@@ -216,20 +227,19 @@ void main() {
         final notifier = container.read(ringingControllerProvider.notifier);
 
         notifier.present(group: _group, firingAlarmId: 'alarm1');
-        notifier.stop();
+        await notifier.stop();
 
         expect(scheduler.stopAllRemainingCalls, isEmpty);
         expect(scheduler.disarmCalls, isEmpty);
       });
 
-      test('stop is a no-op when no session is active', () {
+      test('stop is a no-op when no session is active', () async {
         final (:container, :scheduler, :timerFactory) = _makeRig();
 
-        // Must not throw
-        expect(
-          () => container.read(ringingControllerProvider.notifier).stop(),
-          returnsNormally,
-        );
+        // Must not throw, and must not silence anything.
+        await container.read(ringingControllerProvider.notifier).stop();
+
+        expect(scheduler.stopCalls, isEmpty);
         expect(container.read(ringingControllerProvider), isNull);
       });
     });
@@ -265,6 +275,18 @@ void main() {
         expect(call.alarm.id, 'alarm1');
         expect(call.group.id, 'group1');
         expect(call.duration, _group.snoozeDuration);
+      });
+
+      test('snooze silences the currently-ringing alarm before re-firing',
+          () async {
+        final (:container, :scheduler, :timerFactory) = _makeRig();
+        final notifier = container.read(ringingControllerProvider.notifier);
+
+        notifier.present(group: _group, firingAlarmId: 'alarm1');
+        await notifier.snooze();
+
+        // The chain alarm is silenced so its FGS audio stops under the snooze.
+        expect(scheduler.stopCalls, [_alarm1.osAlarmId]);
       });
 
       test('snooze flips snoozed=true on the session', () async {
@@ -384,13 +406,13 @@ void main() {
         expect(scheduler.disarmCalls, isEmpty);
       });
 
-      test('stop after auto-silence clears the missed session', () {
+      test('stop after auto-silence clears the missed session', () async {
         final (:container, :scheduler, :timerFactory) = _makeRig();
         final notifier = container.read(ringingControllerProvider.notifier);
 
         notifier.present(group: _group, firingAlarmId: 'alarm1');
         timerFactory.fire(); // marks missed
-        notifier.stop(); // explicit dismiss clears session
+        await notifier.stop(); // explicit dismiss clears session
 
         expect(container.read(ringingControllerProvider), isNull);
       });

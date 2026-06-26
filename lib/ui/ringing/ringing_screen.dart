@@ -159,6 +159,7 @@ class _RingingScreenState extends ConsumerState<RingingScreen>
   // ─── Action callbacks (forwarded to the controller) ─────────────────────
 
   void _handleStop() {
+    // ignore: discarded_futures — fire-and-forget; listen() below handles pop.
     ref.read(ringingControllerProvider.notifier).stop();
   }
 

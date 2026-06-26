@@ -117,6 +117,9 @@ class AndroidAlarmScheduler implements AlarmScheduler {
   }
 
   @override
+  Future<void> stop(int osAlarmId) => _api.stop(osAlarmId);
+
+  @override
   Future<void> snooze({
     required Alarm alarm,
     required AlarmGroup group,

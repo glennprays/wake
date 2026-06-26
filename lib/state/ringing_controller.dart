@@ -145,9 +145,15 @@ class RingingController extends _$RingingController {
   /// Silences this alarm only. Session ends; chain is untouched.
   ///
   /// Build-spec §4 "Stop (single)" — independent dismiss is the default.
-  void stop() {
-    if (state == null) return;
+  /// Silences the currently-ringing OS alarm through the scheduler before
+  /// clearing state — the `alarm` plugin keeps the foreground-service audio
+  /// playing until the alarm is explicitly stopped.
+  Future<void> stop() async {
+    final session = state;
+    if (session == null) return;
     _cancelTimer();
+    final scheduler = await ref.read(alarmSchedulerProvider.future);
+    await scheduler.stop(session.alarm.osAlarmId);
     state = null;
   }
 
@@ -163,6 +169,9 @@ class RingingController extends _$RingingController {
     // timer so it can't later mark this session `missed`.
     _cancelTimer();
     final scheduler = await ref.read(alarmSchedulerProvider.future);
+    // Silence the currently-ringing chain alarm before scheduling the re-fire,
+    // otherwise the foreground-service audio keeps playing under the snooze.
+    await scheduler.stop(session.alarm.osAlarmId);
     await scheduler.snooze(
       alarm: session.alarm,
       group: session.group,

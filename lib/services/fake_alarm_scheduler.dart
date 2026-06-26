@@ -25,6 +25,9 @@ class FakeAlarmScheduler implements AlarmScheduler {
   /// Each [rearmAll] invocation's argument list, in call order.
   final List<List<AlarmGroup>> rearmAllCalls = [];
 
+  /// `osAlarmId`s passed to [stop] (single-alarm silence), in call order.
+  final List<int> stopCalls = [];
+
   /// Recorded [snooze] invocations, in call order.
   final List<SnoozeCall> snoozeCalls = [];
 
@@ -64,6 +67,11 @@ class FakeAlarmScheduler implements AlarmScheduler {
   }
 
   @override
+  Future<void> stop(int osAlarmId) async {
+    stopCalls.add(osAlarmId);
+  }
+
+  @override
   Future<void> snooze({
     required Alarm alarm,
     required AlarmGroup group,
@@ -84,6 +92,7 @@ class FakeAlarmScheduler implements AlarmScheduler {
     armCalls.clear();
     disarmCalls.clear();
     rearmAllCalls.clear();
+    stopCalls.clear();
     snoozeCalls.clear();
     stopAllRemainingCalls.clear();
     _armedGroupIds.clear();
