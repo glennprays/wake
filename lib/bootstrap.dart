@@ -32,6 +32,9 @@ Future<void> _setDeviceLocalZone() async {
     final info = await FlutterTimezone.getLocalTimezone();
     tz.setLocalLocation(tz.getLocation(info.identifier));
   } catch (_) {
-    tz.setLocalLocation(tz.getLocation('UTC'));
+    // 'Etc/UTC' is the canonical IANA name; package:timezone v0.11's compiled
+    // data does not index a bare 'UTC' location, so getLocation('UTC') would
+    // itself throw — defeating this fallback.
+    tz.setLocalLocation(tz.getLocation('Etc/UTC'));
   }
 }
