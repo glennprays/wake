@@ -4,10 +4,14 @@ import 'package:timezone/timezone.dart' as tz;
 import 'package:wake/bootstrap.dart';
 import 'package:wake/services/android_scheduler.dart';
 import 'package:wake/services/exact_alarm_permission.dart';
+import 'package:wake/services/permissions_gate.dart';
 import 'package:wake/state/alarm_repository_provider.dart';
 import 'package:wake/state/alarm_scheduler_provider.dart';
+import 'package:wake/state/onboarding_provider.dart';
+import 'package:wake/state/permissions_controller.dart';
 import 'package:wake/theme/app_theme.dart';
 import 'package:wake/ui/home/home_screen.dart';
+import 'package:wake/ui/onboarding/onboarding_screen.dart';
 
 Future<void> main() async {
   await bootstrapWake();
@@ -24,6 +28,11 @@ Future<void> main() async {
             exactAlarmGate: const PermissionHandlerExactAlarmGate(),
           );
         }),
+        // The permissions gate MUST be overridden; the default body throws.
+        // Production: PermissionHandlerGate wrapping permission_handler calls.
+        permissionsGateProvider.overrideWith(
+          (ref) => const PermissionHandlerGate(),
+        ),
       ],
       child: const WakeApp(),
     ),
@@ -31,11 +40,22 @@ Future<void> main() async {
 }
 
 /// Root of the Wake widget tree.
-class WakeApp extends StatelessWidget {
+///
+/// Reads [hasCompletedOnboardingProvider] to decide the initial route:
+///   - not completed → [OnboardingScreen] (first-run permissions flow)
+///   - completed     → [HomeScreen]
+///
+/// First-run gating approach: a persisted boolean stored in the Hive meta box
+/// via [AlarmRepository.setOnboarded]. Chosen over [SharedPreferences] because
+/// Hive is already the sole persistence layer in the project (no extra dep).
+/// The flag is write-once; revoking a permission later does not re-show
+/// onboarding (the user must visit device Settings manually), which avoids a
+/// confusing mid-session interruption.
+class WakeApp extends ConsumerWidget {
   const WakeApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp(
       title: 'Wake',
       debugShowCheckedModeBanner: false,
@@ -43,7 +63,28 @@ class WakeApp extends StatelessWidget {
       theme: buildWakeTheme(),
       darkTheme: buildWakeTheme(),
       themeMode: ThemeMode.dark,
-      home: const HomeScreen(),
+      home: const _AppRoot(),
+    );
+  }
+}
+
+/// Consumes [hasCompletedOnboardingProvider] and routes to the correct screen.
+class _AppRoot extends ConsumerWidget {
+  const _AppRoot();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final onboarded = ref.watch(hasCompletedOnboardingProvider);
+    return onboarded.when(
+      // Show a plain bgNight scaffold while the Hive box opens (< 1 frame
+      // in practice — avoids a flash of wrong content).
+      loading: () => const Scaffold(
+        backgroundColor: Color(0xFF0B0A0A),
+      ),
+      // Fail open: if the flag can't be read, go straight to Home rather than
+      // looping in onboarding.
+      error: (_, _) => const HomeScreen(),
+      data: (done) => done ? const HomeScreen() : const OnboardingScreen(),
     );
   }
 }
