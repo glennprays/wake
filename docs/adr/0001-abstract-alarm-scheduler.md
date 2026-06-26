@@ -8,7 +8,8 @@ differ wildly between platforms, and the make-or-break reliability code is Andro
 
 ## Decision
 Define an abstract `AlarmScheduler` interface in `lib/services/alarm_scheduler.dart`
-(`arm`, `disarm`, `reschedule`, `snooze`, `stopAllRemaining`). The Android implementation
+(`arm`, `disarm`, `rearmAll`, `snooze`, `stopAllRemaining`). `rearmAll(List<AlarmGroup>)`
+is the single idempotent boot/timezone re-arm entry point. The Android implementation
 (`android_scheduler.dart`) is the only place that imports OS/platform alarm APIs. App
 logic, state, and UI depend on the interface, never the impl. iOS later = add
 `ios_scheduler.dart`; nothing else changes.
