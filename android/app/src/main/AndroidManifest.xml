@@ -33,9 +33,12 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
-    <!-- NOTE: CAMERA is intentionally NOT declared here. It is added lazily in
-         the QR-scan dismiss phase and requested at first use, never at install
-         (build-spec §5). -->
+    <!-- CAMERA — required for the QR-scan wake-proof dismiss mode
+         (build-spec §5, WakeProofType.qr). Declared here so the OS permits the
+         camera at runtime; the actual runtime request is made lazily inside
+         ScanChallengeArea the first time the scan challenge appears — never at
+         install (CLAUDE.md, android-native.md). -->
+    <uses-permission android:name="android.permission.CAMERA" />
 
     <application
         android:label="wake"
