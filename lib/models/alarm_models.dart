@@ -3,10 +3,11 @@
 /// Pure Dart — no Flutter, no OS, no codegen dependencies.
 /// Both classes are immutable with [copyWith], [toJson], [fromJson].
 ///
-/// **copyWith limitation:** nullable fields ([Alarm.label], [AlarmGroup.wakeProofType],
-/// [AlarmGroup.skipDate]) cannot be set back to null through [copyWith] because the
-/// method cannot distinguish a null argument from an absent one. Use [AlarmGroup.fromJson]
-/// or construct a new instance directly if you need to clear these fields.
+/// **Clearing nullable fields:** a bare `null` argument to [copyWith] means "leave
+/// unchanged". To set a nullable field back to null, pass its matching `clear*` flag:
+/// [Alarm.copyWith] `clearLabel`; [AlarmGroup.copyWith] `clearWakeProofType` and
+/// `clearSkipDate` (e.g. switching a group wake-proof → tap, or clearing a consumed
+/// skip date per build-spec §4).
 library;
 
 // ─── Enums ────────────────────────────────────────────────────────────────────
@@ -59,6 +60,7 @@ class Alarm {
     int? osAlarmId,
     int? timeMinutes,
     String? label,
+    bool clearLabel = false,
     bool? enabled,
     int? order,
   }) {
@@ -66,7 +68,7 @@ class Alarm {
       id: id ?? this.id,
       osAlarmId: osAlarmId ?? this.osAlarmId,
       timeMinutes: timeMinutes ?? this.timeMinutes,
-      label: label ?? this.label,
+      label: clearLabel ? null : (label ?? this.label),
       enabled: enabled ?? this.enabled,
       order: order ?? this.order,
     );
@@ -200,6 +202,7 @@ class AlarmGroup {
     Set<Weekday>? repeatDays,
     DismissMode? dismissMode,
     WakeProofType? wakeProofType,
+    bool clearWakeProofType = false,
     bool? snoozeEnabled,
     Duration? snoozeDuration,
     Duration? ringDuration,
@@ -207,6 +210,7 @@ class AlarmGroup {
     bool? escalate,
     String? soundId,
     DateTime? skipDate,
+    bool clearSkipDate = false,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -217,14 +221,15 @@ class AlarmGroup {
       alarms: alarms ?? this.alarms,
       repeatDays: repeatDays ?? this.repeatDays,
       dismissMode: dismissMode ?? this.dismissMode,
-      wakeProofType: wakeProofType ?? this.wakeProofType,
+      wakeProofType:
+          clearWakeProofType ? null : (wakeProofType ?? this.wakeProofType),
       snoozeEnabled: snoozeEnabled ?? this.snoozeEnabled,
       snoozeDuration: snoozeDuration ?? this.snoozeDuration,
       ringDuration: ringDuration ?? this.ringDuration,
       volumeFadeIn: volumeFadeIn ?? this.volumeFadeIn,
       escalate: escalate ?? this.escalate,
       soundId: soundId ?? this.soundId,
-      skipDate: skipDate ?? this.skipDate,
+      skipDate: clearSkipDate ? null : (skipDate ?? this.skipDate),
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

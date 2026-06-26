@@ -121,6 +121,12 @@ void main() {
       expect(updated.id, alarm.id);
     });
 
+    test('copyWith clearLabel sets label to null; bare null leaves it', () {
+      final alarm = makeAlarm(label: 'Wake up');
+      expect(alarm.copyWith(clearLabel: true).label, isNull);
+      expect(alarm.copyWith().label, 'Wake up');
+    });
+
     test('value equality', () {
       final a1 = makeAlarm(timeMinutes: 360);
       final a2 = makeAlarm(timeMinutes: 360);
@@ -132,6 +138,28 @@ void main() {
       final a1 = makeAlarm(timeMinutes: 360);
       final a2 = makeAlarm(timeMinutes: 361);
       expect(a1, isNot(a2));
+    });
+  });
+
+  // ─── AlarmGroup copyWith clearing ────────────────────────────────────────
+  group('AlarmGroup copyWith clearing', () {
+    test('clearWakeProofType nulls wakeProofType (wake-proof → tap)', () {
+      final g = makeGroup(
+        dismissMode: DismissMode.wakeProof,
+        wakeProofType: WakeProofType.math,
+      );
+      final tapped =
+          g.copyWith(dismissMode: DismissMode.tap, clearWakeProofType: true);
+      expect(tapped.dismissMode, DismissMode.tap);
+      expect(tapped.wakeProofType, isNull);
+      // a bare null leaves it unchanged
+      expect(g.copyWith().wakeProofType, WakeProofType.math);
+    });
+
+    test('clearSkipDate nulls skipDate (skip consumed per spec §4)', () {
+      final g = makeGroup(skipDate: DateTime.utc(2024, 6, 1));
+      expect(g.copyWith(clearSkipDate: true).skipDate, isNull);
+      expect(g.copyWith().skipDate, DateTime.utc(2024, 6, 1));
     });
   });
 
