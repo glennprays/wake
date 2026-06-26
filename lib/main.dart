@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timezone/timezone.dart' as tz;
+import 'package:wake/theme/tokens.dart' as tok;
 import 'package:wake/bootstrap.dart';
 import 'package:wake/services/android_scheduler.dart';
 import 'package:wake/services/exact_alarm_permission.dart';
@@ -79,7 +80,7 @@ class _AppRoot extends ConsumerWidget {
       // Show a plain bgNight scaffold while the Hive box opens (< 1 frame
       // in practice — avoids a flash of wrong content).
       loading: () => const Scaffold(
-        backgroundColor: Color(0xFF0B0A0A),
+        backgroundColor: tok.bgNight,
       ),
       // Fail open: if the flag can't be read, go straight to Home rather than
       // looping in onboarding.
