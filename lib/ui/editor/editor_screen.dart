@@ -172,12 +172,15 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     if (v != null) _notifier.setRingDuration(Duration(seconds: v));
   }
 
-  void _openSoundPicker(String soundId) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
+  Future<void> _openSoundPicker(String soundId) async {
+    final result = await Navigator.of(context).push<String?>(
+      MaterialPageRoute<String?>(
         builder: (_) => SoundPickerScreen(soundId: soundId),
       ),
     );
+    if (result != null && mounted) {
+      _notifier.setSoundId(result);
+    }
   }
 
   // ─── Helpers ───────────────────────────────────────────────────────────────
@@ -284,7 +287,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
 
   static String _soundLabel(String soundId) {
     if (soundId.isEmpty) return 'None';
-    return soundId[0].toUpperCase() + soundId.substring(1);
+    return soundId
+        .split('_')
+        .map((w) => w.isEmpty ? '' : '${w[0].toUpperCase()}${w.substring(1)}')
+        .join(' ');
   }
 
   // ─── Build ─────────────────────────────────────────────────────────────────
