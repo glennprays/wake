@@ -34,6 +34,45 @@ const Color onDawnWarm = Color(0xFFFFF6EF);
 /// Dark foreground for dawn buttons (STOP button text on the warm gradient).
 const Color onDawnDark = Color(0xFF160C09);
 
+// ── On-dawn graded-opacity palette ──────────────────────────────────────────
+//
+// All derived from onDawnWarm (#FFF6EF) at the listed alpha.
+// Use these everywhere in dawn/ringing/challenge widgets — never inline a
+// Color.fromARGB with these RGB values. (tokens.dart:3: no hardcoded color.)
+//
+//   opacity  → alpha (round(opacity × 255))
+//   .82 → 209 = 0xD1   .72 → 184 = 0xB8   .60 → 153 = 0x99
+//   .50 → 128 = 0x80   .20 → 51  = 0x33   .16 → 41  = 0x29
+//   .08 → 20  = 0x14
+
+/// Group-name eyebrow, "Solve to stop", status clock — onDawnWarm .82.
+const Color onDawnEyebrow = Color.fromARGB(209, 255, 246, 239);
+
+/// Body copy, "Shake — keep going", "Enable camera ›" — onDawnWarm .72.
+const Color onDawnBody = Color.fromARGB(184, 255, 246, 239);
+
+/// Secondary caption (behavioral sub-text, e.g. "silences this alarm only")
+/// — onDawnWarm .60.
+const Color onDawnSubCaption = Color.fromARGB(153, 255, 246, 239);
+
+/// Hint / tertiary affordance (e.g. "tap to simulate") — onDawnWarm .50.
+const Color onDawnHint = Color.fromARGB(128, 255, 246, 239);
+
+/// Math keypad key background — onDawnWarm .08.
+const Color onDawnKeyBg = Color.fromARGB(20, 255, 246, 239);
+
+/// Math keypad key border — onDawnWarm .20.
+const Color onDawnKeyBorder = Color.fromARGB(51, 255, 246, 239);
+
+/// Shake progress track — onDawnWarm .16.
+const Color onDawnShakeTrack = Color.fromARGB(41, 255, 246, 239);
+
+/// Scanline glow (BoxShadow color) — onDawnWarm .498 (α 127).
+///
+/// Intentionally α 127 rather than 128 to preserve the existing pixel output
+/// from [scan_challenge_area.dart]'s prior `Color.fromARGB(127, ...)` literal.
+const Color onDawnScanlineGlow = Color.fromARGB(127, 255, 246, 239);
+
 /// The dawn radial gradient (ringing + challenge screens ONLY).
 ///
 /// Adapted from CSS `radial-gradient(135% 105% at 50% 124%, ...)`, with the
