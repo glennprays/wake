@@ -22,6 +22,15 @@ Cover the logic that does not need a device:
   (re-arming an armed group does not double-schedule).
 - JSON export/import round-trip.
 
+## Widget-test gotcha — never use real Hive in the fakeAsync zone
+`testWidgets` runs in a fakeAsync zone where Hive's native file I/O never
+completes — `Box.put()`/box teardown hang until the test timeout (~10 min). For
+ANY test that pumps widgets or drives a controller that writes, inject the shared
+`InMemoryAlarmRepository` (`test/support/in_memory_alarm_repository.dart`) via a
+`ProviderScope` `alarmRepositoryProvider.overrideWith(...)` — never a temp-dir
+Hive repo. A real Hive repo is only for the repository's own unit tests (no
+widgets) and golden tests that wrap I/O in `tester.runAsync`.
+
 ## Integration tests (`integration_test/`)
 Arm → home-state reflects the chain; editor generator produces the expected sequence.
 Run on emulator.
