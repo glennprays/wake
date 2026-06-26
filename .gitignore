@@ -39,6 +39,7 @@ ios/Flutter/Flutter.podspec
 .superpowers/
 CLAUDE.local.md
 .claude/settings.local.json
+.claude/agent-memory/
 
 # Local scratch
 scratchpad/
