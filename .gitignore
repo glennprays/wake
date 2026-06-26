@@ -10,6 +10,8 @@ build/
 # pubspec.lock is committed (this is an app, not a published package) — reproducible builds
 **/*.g.dart.bak
 coverage/
+# Flutter golden-test failure artifacts (diff/isolated/masked PNGs)
+**/failures/
 
 # Generated code is committed? No — regenerate via build_runner.
 # (Riverpod/Hive *.g.dart and *.freezed.dart are generated)
