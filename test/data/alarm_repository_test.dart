@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
 import 'package:wake/data/alarm_repository.dart';
 import 'package:wake/models/alarm_models.dart';
 
