@@ -39,20 +39,6 @@ import 'package:wake/ui/ringing/challenges/scan_challenge_area.dart';
 import 'package:wake/ui/ringing/challenges/shake_challenge_area.dart';
 import 'package:wake/ui/ringing/tap_dismiss_area.dart';
 
-// ─── On-dawn text palette (DESIGN_BRIEF §1 "on-dawn text") ───────────────────
-
-// Warm-white #FFF6EF at graded opacity. Defined as constants to avoid
-// deprecated Color.withOpacity and to make the hierarchy legible at a glance.
-
-/// Eyebrow text — .82 opacity.
-const Color _onDawnEyebrow = Color.fromARGB(209, 255, 246, 239);
-
-/// Body copy — .72 opacity.
-const Color _onDawnBody = Color.fromARGB(184, 255, 246, 239);
-
-/// Hints / secondary captions — .50 opacity.
-const Color _onDawnHint = Color.fromARGB(128, 255, 246, 239);
-
 // ─── RingingScreen ────────────────────────────────────────────────────────────
 
 class RingingScreen extends ConsumerStatefulWidget {
@@ -101,10 +87,8 @@ class _RingingScreenState extends ConsumerState<RingingScreen>
     super.initState();
 
     // Read the injected clock so tests can pin the displayed status time.
-    // The canonical clock is local; this screen still shows UTC (the live
-    // periodic tick below also uses UTC). Converting the status clock to local
-    // is the next reliability follow-up — keep them consistent for now.
-    _statusTime = ref.read(clockProvider)().toUtc();
+    // clockProvider yields local wall time — no UTC conversion here.
+    _statusTime = ref.read(clockProvider)();
 
     _sunriseCtrl = AnimationController(
       duration: tok.sunriseDuration,
@@ -127,9 +111,9 @@ class _RingingScreenState extends ConsumerState<RingingScreen>
       if (!reducedMotion) {
         _sunriseCtrl.forward();
         _breatheCtrl.repeat(reverse: true);
-        // Live status clock — updates every second in production.
+        // Live status clock — reads the canonical local clock every second.
         _clockSub = Stream.periodic(const Duration(seconds: 1))
-            .map((_) => DateTime.now().toUtc())
+            .map((_) => ref.read(clockProvider)())
             .listen((t) {
           if (mounted) setState(() => _statusTime = t);
         });
@@ -387,7 +371,7 @@ class _RingingContent extends StatelessWidget {
                     Text(
                       _fmtTime(statusTime.hour, statusTime.minute),
                       textAlign: TextAlign.center,
-                      style: tok.titleStyle(size: 13, color: _onDawnEyebrow),
+                      style: tok.titleStyle(size: 13, color: tok.onDawnEyebrow),
                     ),
                     const Spacer(flex: 2),
                     // ── Group name eyebrow ────────────────────────────────
@@ -396,7 +380,7 @@ class _RingingContent extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: tok.sectionHeader(
                         size: 11,
-                        color: _onDawnEyebrow,
+                        color: tok.onDawnEyebrow,
                       ).copyWith(letterSpacing: 11 * tok.lsWeekdayWake),
                     ),
                     const SizedBox(height: 6),
@@ -431,13 +415,13 @@ class _RingingContent extends StatelessWidget {
                           Text(
                             "I'm up — stop all $remaining remaining ›",
                             textAlign: TextAlign.center,
-                            style: tok.bodyStyle(size: 15, color: _onDawnBody),
+                            style: tok.bodyStyle(size: 15, color: tok.onDawnBody),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             'ends the chain for today',
                             textAlign: TextAlign.center,
-                            style: tok.captionStyle(color: _onDawnHint),
+                            style: tok.captionStyle(color: tok.onDawnHint),
                           ),
                         ],
                       ),
@@ -536,7 +520,7 @@ class _PositionCopy extends StatelessWidget {
 
     return Text.rich(
       TextSpan(
-        style: tok.bodyStyle(size: 15, color: _onDawnBody),
+        style: tok.bodyStyle(size: 15, color: tok.onDawnBody),
         children: spans,
       ),
       textAlign: TextAlign.center,
