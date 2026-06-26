@@ -26,6 +26,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math' show Random;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,6 +34,9 @@ import 'package:wake/models/alarm_models.dart';
 import 'package:wake/state/clock_provider.dart';
 import 'package:wake/state/ringing_controller.dart';
 import 'package:wake/theme/tokens.dart' as tok;
+import 'package:wake/ui/ringing/challenges/math_challenge_area.dart';
+import 'package:wake/ui/ringing/challenges/scan_challenge_area.dart';
+import 'package:wake/ui/ringing/challenges/shake_challenge_area.dart';
 import 'package:wake/ui/ringing/tap_dismiss_area.dart';
 
 // ─── On-dawn text palette (DESIGN_BRIEF §1 "on-dawn text") ───────────────────
@@ -52,7 +56,10 @@ const Color _onDawnHint = Color.fromARGB(128, 255, 246, 239);
 // ─── RingingScreen ────────────────────────────────────────────────────────────
 
 class RingingScreen extends ConsumerStatefulWidget {
-  const RingingScreen({super.key});
+  const RingingScreen({
+    super.key,
+    this.mathChallengeRandom,
+  });
 
   /// Pushes [RingingScreen] as a full-screen route.
   ///
@@ -67,6 +74,10 @@ class RingingScreen extends ConsumerStatefulWidget {
       ),
     );
   }
+
+  /// Seeded [Random] injected into [MathChallengeArea] for test/golden
+  /// determinism. Null in production — uses [Random()] in the challenge widget.
+  final Random? mathChallengeRandom;
 
   @override
   ConsumerState<RingingScreen> createState() => _RingingScreenState();
@@ -163,14 +174,41 @@ class _RingingScreenState extends ConsumerState<RingingScreen>
 
   // ─── Challenge seam ─────────────────────────────────────────────────────
   //
-  // Returns the dismiss-action area widget for the current session.
+  // Switches on [AlarmGroup.dismissMode] / [AlarmGroup.wakeProofType] and
+  // returns the appropriate dismiss-area widget.
   //
-  // **To add wake-proof challenges (next task):** switch on
-  // session.group.dismissMode / session.group.wakeProofType and return the
-  // appropriate challenge widget. The contract every challenge must honour is
-  // documented in [TapDismissArea].
+  // Every challenge widget honours the seam contract documented in
+  // [TapDismissArea]: calls [onStop] to dismiss, [onSnooze] for snooze, and
+  // never hides the "stop all remaining" row (rendered by the caller).
   Widget _buildDismissArea(RingingSession session) {
-    // Future: switch on session.group.dismissMode to return challenge widgets.
+    final group = session.group;
+
+    if (group.dismissMode == DismissMode.wakeProof) {
+      return switch (group.wakeProofType) {
+        WakeProofType.math => MathChallengeArea(
+            session: session,
+            onStop: _handleStop,
+            onSnooze: _handleSnooze,
+            random: widget.mathChallengeRandom,
+          ),
+        WakeProofType.shake => ShakeChallengeArea(
+            session: session,
+            onStop: _handleStop,
+            onSnooze: _handleSnooze,
+          ),
+        WakeProofType.qr => ScanChallengeArea(
+            session: session,
+            onStop: _handleStop,
+            onSnooze: _handleSnooze,
+          ),
+        null => TapDismissArea(
+            session: session,
+            onStop: _handleStop,
+            onSnooze: _handleSnooze,
+          ),
+      };
+    }
+
     return TapDismissArea(
       session: session,
       onStop: _handleStop,
@@ -315,69 +353,99 @@ class _RingingContent extends StatelessWidget {
     // "remaining" = this alarm + all subsequent ones.
     final remaining = pos.total - pos.index1Based + 1;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 22),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: 12),
-          // ── Status clock ─────────────────────────────────────────────────
-          Text(
-            _fmtTime(statusTime.hour, statusTime.minute),
-            textAlign: TextAlign.center,
-            style: tok.titleStyle(size: 13, color: _onDawnEyebrow),
-          ),
-          const Spacer(flex: 2),
-          // ── Group name eyebrow ───────────────────────────────────────────
-          Text(
-            group.name.toUpperCase(),
-            textAlign: TextAlign.center,
-            style: tok.sectionHeader(size: 11, color: _onDawnEyebrow).copyWith(
-              letterSpacing: 11 * tok.lsWeekdayWake,
+    // LayoutBuilder + SingleChildScrollView + ConstrainedBox(minHeight) +
+    // IntrinsicHeight keeps Spacers functional when the viewport is taller than
+    // the content (they distribute remaining space), while allowing the column
+    // to grow beyond the viewport when a challenge widget is tall — the scroll
+    // view picks up the overflow without an assertion error.
+    //
+    // Flow:
+    //   1. ConstrainedBox(minH=viewport) → IntrinsicHeight sees minH=viewport
+    //   2. IntrinsicHeight measures Column's min-intrinsic height (non-Spacer
+    //      children only, since Spacers have intrinsic height = 0).
+    //   3. It then tightens to max(viewport, intrinsicHeight).
+    //   4. Column fills that tight height; Spacers share any leftover space.
+    //   5. SingleChildScrollView handles any excess over the viewport.
+    return LayoutBuilder(
+      builder: (ctx, constraints) {
+        return SingleChildScrollView(
+          physics: const ClampingScrollPhysics(),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: IntrinsicHeight(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 22),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 12),
+                    // ── Status clock ──────────────────────────────────────
+                    Text(
+                      _fmtTime(statusTime.hour, statusTime.minute),
+                      textAlign: TextAlign.center,
+                      style: tok.titleStyle(size: 13, color: _onDawnEyebrow),
+                    ),
+                    const Spacer(flex: 2),
+                    // ── Group name eyebrow ────────────────────────────────
+                    Text(
+                      group.name.toUpperCase(),
+                      textAlign: TextAlign.center,
+                      style: tok.sectionHeader(
+                        size: 11,
+                        color: _onDawnEyebrow,
+                      ).copyWith(letterSpacing: 11 * tok.lsWeekdayWake),
+                    ),
+                    const SizedBox(height: 6),
+                    // ── Breathing firing time ─────────────────────────────
+                    _BreathingTime(
+                      hour: alarm.hour,
+                      minute: alarm.minute,
+                      controller: breatheCtrl,
+                    ),
+                    const SizedBox(height: 10),
+                    // ── Position copy ─────────────────────────────────────
+                    _PositionCopy(session: session),
+                    const Spacer(flex: 3),
+                    // ── Challenge seam ────────────────────────────────────
+                    dismissArea,
+                    const SizedBox(height: 24),
+                    // ── Divider ───────────────────────────────────────────
+                    const Divider(
+                      color: tok.border08,
+                      thickness: 1,
+                      height: 1,
+                    ),
+                    const SizedBox(height: 20),
+                    // ── "I'm up" — stop all remaining ─────────────────────
+                    GestureDetector(
+                      onTap: onStopAll,
+                      behavior: HitTestBehavior.opaque,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            "I'm up — stop all $remaining remaining ›",
+                            textAlign: TextAlign.center,
+                            style: tok.bodyStyle(size: 15, color: _onDawnBody),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'ends the chain for today',
+                            textAlign: TextAlign.center,
+                            style: tok.captionStyle(color: _onDawnHint),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 28),
+                  ],
+                ),
+              ),
             ),
           ),
-          const SizedBox(height: 6),
-          // ── Breathing firing time ────────────────────────────────────────
-          _BreathingTime(
-            hour: alarm.hour,
-            minute: alarm.minute,
-            controller: breatheCtrl,
-          ),
-          const SizedBox(height: 10),
-          // ── Position copy ────────────────────────────────────────────────
-          _PositionCopy(session: session),
-          const Spacer(flex: 3),
-          // ── Challenge seam: SNOOZE + STOP (or challenge widget) ──────────
-          dismissArea,
-          const SizedBox(height: 24),
-          // ── Divider ──────────────────────────────────────────────────────
-          const Divider(color: tok.border08, thickness: 1, height: 1),
-          const SizedBox(height: 20),
-          // ── "I'm up" — stop all remaining ───────────────────────────────
-          GestureDetector(
-            onTap: onStopAll,
-            behavior: HitTestBehavior.opaque,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  "I'm up — stop all $remaining remaining ›",
-                  textAlign: TextAlign.center,
-                  style: tok.bodyStyle(size: 15, color: _onDawnBody),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'ends the chain for today',
-                  textAlign: TextAlign.center,
-                  style: tok.captionStyle(color: _onDawnHint),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 28),
-        ],
-      ),
+        );
+      },
     );
   }
 }
