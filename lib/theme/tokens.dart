@@ -36,11 +36,12 @@ const Color onDawnDark = Color(0xFF160C09);
 
 /// The dawn radial gradient (ringing + challenge screens ONLY).
 ///
-/// Approximation of CSS `radial-gradient(135% 105% at 50% 124%, ...)`.
-/// Center is 24% below the bottom edge; radius is 1.35× the widget half-width.
+/// Adapted from CSS `radial-gradient(135% 105% at 50% 124%, ...)`, with the
+/// bright sun pulled closer to the bottom edge and a wider glow so warm amber
+/// reaches the lower third (the "money-shot" dawn) while the top stays near-black.
 const RadialGradient dawnGradient = RadialGradient(
-  center: Alignment(0.0, 1.48),
-  radius: 1.35,
+  center: Alignment(0.0, 1.28),
+  radius: 1.65,
   colors: [
     Color(0xFFFFC178), // 0% — brightest amber rising sun
     Color(0xFFF2884A), // 13%
