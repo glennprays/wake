@@ -5,11 +5,12 @@ All bundled assets are free-to-embed. This file is the source of truth for licen
 ## Fonts
 | Family | Weights | Source | License |
 |---|---|---|---|
-| Clash Display | 600, 700 | Fontshare (Indian Type Foundry) | ITF Free Font License (free for commercial use, embeddable) |
-| General Sans | 400, 500, 600 | Fontshare (Indian Type Foundry) | ITF Free Font License |
+| Clash Display | 600, 700 | Fontshare (Indian Type Foundry) | ITF Free Font License — app embedding permitted, **no attribution required** |
+| General Sans | 400, 500, 600 | Fontshare (Indian Type Foundry) | ITF Free Font License — app embedding permitted, **no attribution required** |
 
-> Download from https://www.fontshare.com — place `.ttf`/`.otf` in `assets/fonts/` and
-> declare them in `pubspec.yaml`.
+> Bundled under `assets/fonts/` (OTF) and declared in `pubspec.yaml`. The ITF FFL permits
+> embedding compiled into an app; it forbids redistributing the raw font files standalone.
+> Source: https://www.fontshare.com/fonts/clash-display · https://www.fontshare.com/fonts/general-sans
 
 ## Sounds (Wake tones)
 Placeholder royalty-free / CC0 looping tones, bundled under the design names until final
