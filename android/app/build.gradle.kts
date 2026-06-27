@@ -4,18 +4,22 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// AGP pin caveat (research / .claude/rules/android-native.md): avoid AGP 8.6/8.7
-// with just_audio, and watch the `alarm` package's AGP 9 support. The AGP version
-// is pinned in android/settings.gradle.kts (currently 9.0.1) — re-verify the
-// alarm + just_audio plugins build green against it at each bump before the
-// device reliability gate.
+// AGP pin (research / .claude/rules/android-native.md): pinned to AGP 8.9.1 +
+// Gradle 8.11.1 + Kotlin 2.1.0 (android/settings.gradle.kts + the wrapper).
+// Flutter 3.44's defaults (AGP 9 / Gradle 9 / Kotlin 2.3) break the plugin set —
+// Gradle 9 removed jcenter(), which an older plugin still references. Stay on
+// 8.x; avoid AGP 8.6/8.7 (just_audio release-mode ExoPlayer bug). compile/target
+// SDK pinned to 35 to match AGP 8.9 (platform-35 installed).
 
 android {
     namespace = "dev.glennpray.wake"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 35
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // flutter_local_notifications (+ others) use Java 8+ time APIs that need
+        // core-library desugaring on minSdk 24.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -27,11 +31,11 @@ android {
         // explicitly rather than inheriting flutter.minSdkVersion so a Flutter
         // SDK bump can never drop us below the plugin's requirement.
         // target/compile stay at the Flutter default.
-        minSdk = 23
+        minSdk = flutter.minSdkVersion
         // minSdk >= 21 enables native multidex; kept explicit per the plugin's
         // install doc.
         multiDexEnabled = true
-        targetSdk = flutter.targetSdkVersion
+        targetSdk = 35
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
@@ -53,4 +57,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
