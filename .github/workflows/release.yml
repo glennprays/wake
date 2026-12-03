@@ -121,8 +121,9 @@ jobs:
           CERT_SHA256: ${{ secrets.ANDROID_CERT_SHA256 }}
         run: |
           apksigner="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)/apksigner"
+          # Last field: newer apksigner prints "Signer #1: certificate SHA-256 digest: <hex>".
           actual=$("$apksigner" verify --print-certs "wake-$VERSION.apk" \
-            | awk -F': ' '/certificate SHA-256 digest/ {print $2; exit}')
+            | awk -F': ' '/certificate SHA-256 digest/ {print $NF; exit}')
           echo "signer: $actual"
           test "$actual" = "$CERT_SHA256"
 
