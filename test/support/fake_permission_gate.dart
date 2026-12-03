@@ -70,4 +70,16 @@ class FakePermissionGate implements PermissionGate {
 
   @override
   Future<String?> deviceManufacturer() async => manufacturer;
+
+  /// What [requestCamera] answers; granted by default.
+  PermissionStatus cameraStatus = PermissionStatus.granted;
+
+  /// How many times [requestCamera] was called.
+  int requestCameraCalls = 0;
+
+  @override
+  Future<PermissionStatus> requestCamera() async {
+    requestCameraCalls++;
+    return cameraStatus;
+  }
 }

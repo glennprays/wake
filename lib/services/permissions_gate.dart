@@ -58,6 +58,11 @@ abstract interface class PermissionGate {
 
   /// Android's Build.MANUFACTURER, or null when it cannot be read.
   Future<String?> deviceManufacturer();
+
+  /// Asks for CAMERA (scan dismiss only — requested lazily, never at
+  /// install). When Android will no longer show the dialog, opens the app's
+  /// settings page instead so the user can turn it on there.
+  Future<PermissionStatus> requestCamera();
 }
 
 /// `permission_handler`-backed [PermissionGate].
@@ -135,5 +140,12 @@ class PermissionHandlerGate implements PermissionGate {
       // Unreadable maker: no maker-specific note.
       return null;
     }
+  }
+
+  @override
+  Future<PermissionStatus> requestCamera() async {
+    final s = await Permission.camera.request();
+    if (s.isPermanentlyDenied) await openAppSettings();
+    return s.isGranted ? PermissionStatus.granted : PermissionStatus.notGranted;
   }
 }

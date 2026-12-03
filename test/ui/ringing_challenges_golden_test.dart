@@ -124,7 +124,10 @@ Widget _wrap({
         data: MediaQuery.of(ctx).copyWith(disableAnimations: true),
         child: child!,
       ),
-      home: RingingScreen(mathChallengeRandom: mathRandom),
+      home: RingingScreen(
+        mathChallengeRandom: mathRandom,
+        simulateChallenges: true,
+      ),
     ),
   );
 }

@@ -40,11 +40,15 @@ import 'package:wake/state/alarm_repository_provider.dart';
 import 'package:wake/state/alarm_scheduler_provider.dart';
 import 'package:wake/state/clock_provider.dart';
 import 'package:wake/state/editor_controller.dart';
+import 'package:wake/services/permissions_gate.dart';
+import 'package:wake/state/permissions_controller.dart';
 import 'package:wake/theme/app_theme.dart';
 import 'package:wake/ui/editor/editor_screen.dart';
 import 'package:wake/ui/widgets/day_picker.dart';
 import 'package:wake/ui/widgets/segmented_control.dart';
 import 'package:wake/ui/widgets/wake_toggle.dart';
+
+import '../support/fake_permission_gate.dart';
 
 // ─── Repo helper ──────────────────────────────────────────────────────────────
 
@@ -111,9 +115,15 @@ class _InMemoryAlarmRepository extends AlarmRepository {
 
 // ─── Widget wrapper ───────────────────────────────────────────────────────────
 
-Widget _wrap({required AlarmRepository repo, String? groupId}) {
+Widget _wrap({
+  required AlarmRepository repo,
+  String? groupId,
+  FakePermissionGate? gate,
+}) {
   return ProviderScope(
     overrides: [
+      permissionsGateProvider
+          .overrideWith((ref) => gate ?? FakePermissionGate()),
       alarmRepositoryProvider.overrideWith((ref) async => repo),
       alarmSchedulerProvider.overrideWith((ref) => FakeAlarmScheduler()),
       // Saving an existing group reconciles, which reads the zone.
@@ -392,6 +402,52 @@ void main() {
     expect(find.text('Shake'), findsOneWidget);
     expect(find.text('Scan'), findsOneWidget);
   });
+
+  for (final (status, selectsScan) in [
+    (PermissionStatus.granted, true),
+    (PermissionStatus.notGranted, false),
+  ]) {
+    testWidgets('picking Scan asks for the camera ($status)', (tester) async {
+      late AlarmRepository repo;
+      late Directory dir;
+      await tester.runAsync(() async {
+        final r = await _openRepo('scan_camera');
+        repo = r.repo;
+        dir = r.dir;
+        await repo.upsert(_makeGroup(
+          dismissMode: DismissMode.wakeProof,
+          wakeProofType: WakeProofType.math,
+        ));
+      });
+      addTearDown(() async {
+        await repo.close();
+        try {
+          await dir.delete(recursive: true);
+        } catch (_) {}
+      });
+      _useWideViewport(tester);
+
+      final gate = FakePermissionGate()..cameraStatus = status;
+      await tester.pumpWidget(_wrap(repo: repo, groupId: 'g1', gate: gate));
+      await _settle(tester);
+
+      await tester.tap(find.text('Scan'));
+      await _settle(tester);
+
+      expect(gate.requestCameraCalls, 1);
+      final picker = tester.widget<WakeSegmentedControl<WakeProofType>>(
+        find.byType(WakeSegmentedControl<WakeProofType>),
+      );
+      expect(
+        picker.selected,
+        selectsScan ? WakeProofType.qr : WakeProofType.math,
+      );
+      expect(
+        find.text('Scan needs the camera. Allow camera ›'),
+        selectsScan ? findsNothing : findsOneWidget,
+      );
+    });
+  }
 
   // ── 5. SAVE with a blank name uses the default name ──────────────────────
 

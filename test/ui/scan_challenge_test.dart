@@ -63,7 +63,7 @@ Widget _wrap(FakeAlarmScheduler scheduler, FakeTimerFactory fakeTimer) {
         data: MediaQuery.of(ctx).copyWith(disableAnimations: true),
         child: child!,
       ),
-      home: const RingingScreen(),
+      home: const RingingScreen(simulateChallenges: true),
     ),
   );
 }

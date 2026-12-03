@@ -13,16 +13,15 @@
 /// the **"tap to simulate motion"** affordance is the primary test path.
 ///
 /// ## Simulate tap
-/// Each tap injects one above-threshold sample followed by one below-threshold
-/// re-arm sample — equivalent to one qualifying shake. After
-/// [ShakeProgress.defaultRequiredShakes] taps the challenge completes and
-/// [onStop] is called.
+/// With [simulate] on (tests only), each tap injects one above-threshold
+/// sample followed by one below-threshold re-arm sample — equivalent to one
+/// qualifying shake. After [ShakeProgress.defaultRequiredShakes] taps the
+/// challenge completes and [onStop] is called. Never on in the app.
 library;
 
 import 'dart:async' show StreamSubscription, runZonedGuarded;
 import 'dart:math' show sqrt;
 
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 import 'package:wake/services/wake_challenges.dart';
@@ -45,6 +44,7 @@ class ShakeChallengeArea extends StatefulWidget {
     required this.onStop,
     required this.onSnooze,
     this.initialProgress = const ShakeProgress(),
+    this.simulate = false,
   });
 
   final RingingSession session;
@@ -57,6 +57,9 @@ class ShakeChallengeArea extends StatefulWidget {
 
   /// Starting [ShakeProgress]. Defaults to zero progress.
   final ShakeProgress initialProgress;
+
+  /// Tests only: shows the "tap to simulate motion" affordance.
+  final bool simulate;
 
   @override
   State<ShakeChallengeArea> createState() => _ShakeChallengeAreaState();
@@ -172,8 +175,8 @@ class _ShakeChallengeAreaState extends State<ShakeChallengeArea> {
         // ── Progress bar ──────────────────────────────────────────────────
         _ShakeProgressBar(progress: progressValue),
         const SizedBox(height: 16),
-        // ── Simulate-motion affordance (debug builds only) ────────────────
-        if (kDebugMode)
+        // ── Simulate-motion affordance (tests only) ───────────────────────
+        if (widget.simulate)
           GestureDetector(
             key: const Key('shake_simulate'),
             onTap: _simulateShake,

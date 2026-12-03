@@ -43,11 +43,15 @@ class RingingScreen extends ConsumerStatefulWidget {
   const RingingScreen({
     super.key,
     this.mathChallengeRandom,
+    this.simulateChallenges = false,
   });
 
   /// Seeded [Random] injected into [MathChallengeArea] for test/golden
   /// determinism. Null in production — uses [Random()] in the challenge widget.
   final Random? mathChallengeRandom;
+
+  /// Tests only: shake and scan accept a tap in place of motion / a code.
+  final bool simulateChallenges;
 
   @override
   ConsumerState<RingingScreen> createState() => _RingingScreenState();
@@ -161,11 +165,13 @@ class _RingingScreenState extends ConsumerState<RingingScreen>
             session: session,
             onStop: _handleStop,
             onSnooze: _handleSnooze,
+            simulate: widget.simulateChallenges,
           ),
         WakeProofType.qr => ScanChallengeArea(
             session: session,
             onStop: _handleStop,
             onSnooze: _handleSnooze,
+            simulate: widget.simulateChallenges,
           ),
         null => TapDismissArea(
             session: session,
