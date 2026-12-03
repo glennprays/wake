@@ -15,6 +15,7 @@
 ///
 /// **Checking fidelity:**
 ///   flutter test test/ui/onboarding_screen_golden_test.dart
+@Tags(['golden'])
 library;
 
 import 'package:flutter/material.dart';

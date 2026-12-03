@@ -11,6 +11,7 @@
 ///
 /// **Checking fidelity:**
 ///   flutter test test/ui/editor_screen_golden_test.dart
+@Tags(['golden'])
 library;
 
 import 'dart:io';

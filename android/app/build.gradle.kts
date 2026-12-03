@@ -4,6 +4,18 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+import java.util.Properties
+
+// Release signing: android/key.properties (git-ignored) names the upload
+// keystore. CI writes it from GitHub secrets; locally it is copied from
+// ~/.wake-release. Without it, release builds fall back to the debug key so
+// `flutter run --release` still works — the release workflow verifies the
+// signer, so a debug-signed APK can never be published.
+val keyProperties = Properties().apply {
+    val file = rootProject.file("key.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
 // AGP pin (research / .claude/rules/android-native.md): pinned to AGP 8.9.1 +
 // Gradle 8.11.1 + Kotlin 2.2.20 (android/settings.gradle.kts + the wrapper).
 // Flutter 3.44's defaults (AGP 9 / Gradle 9 / Kotlin 2.3) break the plugin set —
@@ -47,11 +59,21 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (keyProperties.isNotEmpty()) {
+            create("release") {
+                keyAlias = keyProperties.getProperty("keyAlias")
+                keyPassword = keyProperties.getProperty("keyPassword")
+                storeFile = file(keyProperties.getProperty("storeFile"))
+                storePassword = keyProperties.getProperty("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release")
+                ?: signingConfigs.getByName("debug")
         }
     }
 }

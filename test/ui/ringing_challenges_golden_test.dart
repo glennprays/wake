@@ -24,6 +24,7 @@
 ///
 /// **Checking fidelity:**
 ///   flutter test test/ui/ringing_challenges_golden_test.dart
+@Tags(['golden'])
 library;
 
 import 'dart:math';

@@ -1,0 +1,4 @@
+# Golden (screenshot) tests are rendered on macOS; font rasterizing differs on
+# Linux CI, so CI runs `flutter test --exclude-tags golden`.
+tags:
+  golden:
