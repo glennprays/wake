@@ -9,26 +9,44 @@ library;
 
 // The `alarm` package exports its own `Alarm`; hide it so the model's `Alarm`
 // (used in [toSnoozeAlarmSettings]) wins. We only need its settings classes.
+import 'dart:convert';
+
 import 'package:alarm/alarm.dart' hide Alarm;
 import 'package:wake/models/alarm_models.dart';
+import 'package:wake/services/escalation.dart';
 import 'package:wake/services/scheduling_planner.dart';
+import 'package:wake/services/sound_catalog.dart';
 
-/// Sound ids that have a bundled audio asset under `assets/sounds/`.
-///
-/// Empty until custom-sound assets land (build-order step 8). While empty,
-/// every group falls back to the device's default alarm sound (a null
-/// [AlarmSettings.assetAudioPath]), which keeps the device gate runnable with
-/// no audio assets present. Add ids here (and the files + pubspec entry) when
-/// custom sounds ship.
-const Set<String> bundledSoundIds = {};
+/// Reserved request code for "test this group now". Never allocated to a chain
+/// alarm in practice (the counter would have to reach int max) and kept out of
+/// orphan cleanup by the scheduler.
+const int testOsAlarmId = 0x7FFFFFFF;
 
-/// Resolves a group [soundId] to a bundled asset path, or null for the device
-/// default alarm sound.
-///
-/// Pure and total: unknown / not-yet-bundled ids return null rather than a path
-/// to a missing asset (which would fail to play on device).
-String? resolveSoundAsset(String soundId) =>
-    bundledSoundIds.contains(soundId) ? 'assets/sounds/$soundId.mp3' : null;
+/// Encodes the ring payload the plugin hands back when the alarm fires: which
+/// group and chain alarm it belongs to, and whether it is a test ring.
+String encodeRingPayload({
+  required String groupId,
+  required String alarmId,
+  bool isTest = false,
+}) => jsonEncode({'g': groupId, 'a': alarmId, 't': isTest});
+
+/// Inverse of [encodeRingPayload]; null for anything this build did not write.
+({String groupId, String alarmId, bool isTest})? decodeRingPayload(
+  String? payload,
+) {
+  if (payload == null) return null;
+  final Object? decoded;
+  try {
+    decoded = jsonDecode(payload);
+  } on FormatException {
+    return null;
+  }
+  if (decoded is! Map<String, dynamic>) return null;
+  final g = decoded['g'];
+  final a = decoded['a'];
+  if (g is! String || a is! String) return null;
+  return (groupId: g, alarmId: a, isTest: decoded['t'] == true);
+}
 
 /// Maps a chain alarm's stable [osAlarmId] to the request code used for its
 /// one-shot snooze re-fire.
@@ -59,34 +77,67 @@ int osAlarmIdFromSnoozeId(int snoozeId) {
 
 /// Builds the `alarm` package settings for one [scheduled] chain step.
 ///
-/// Carries the reliability-critical flags: full-screen intent (lock-screen ring
-/// UI), vibration, looping audio, fade-in from [AlarmGroup.volumeFadeIn] on the
-/// alarm volume stream, and a warning-on-kill notification. `loopAudio: true`
-/// rings until stopped — the per-alarm `ringDuration` auto-silence is timer
-/// orchestration on the ring stream (later phase), not an [AlarmSettings] field.
+/// Carries the reliability-critical flags: `setAlarmClock` scheduling,
+/// full-screen intent (lock-screen ring UI), vibration, looping audio, fade-in
+/// from [AlarmGroup.volumeFadeIn], escalation volume ([ringProfileFor]) and a
+/// warning-on-kill notification. The per-nag `ringDuration` auto-silence is
+/// timer orchestration in the ringing controller, not an [AlarmSettings] field.
+///
+/// `allowAlarmOverlap` / `allowSameSecondScheduling` keep every nag: without
+/// them the plugin drops an alarm that fires while another rings, or replaces
+/// alarms sharing a second.
 ///
 /// `androidStopAlarmOnTermination: false` is deliberate: swiping Wake out of
-/// recents must NOT silence a ringing wake-up alarm (anti-oversleep). Verify on
-/// device (swipe-away keeps ringing).
+/// recents must NOT silence a ringing wake-up alarm (anti-oversleep).
 ///
-/// Escalation ([AlarmGroup.escalate], louder/longer later alarms) is deferred to
-/// build-order step 8 — the per-step volume scaling needs chain position and is
-/// not expressed here yet.
+/// Wake-proof groups get no notification Stop action and survive a swipe, so
+/// they can only be stopped through the challenge.
 AlarmSettings toAlarmSettings(ScheduledAlarm scheduled, AlarmGroup group) {
   return AlarmSettings(
     id: scheduled.osAlarmId,
     // fireAtUtc is an absolute instant; .toLocal() keeps the same instant while
     // matching the local-time comparison the plugin uses internally.
     dateTime: scheduled.fireAtUtc.toLocal(),
-    assetAudioPath: resolveSoundAsset(group.soundId),
+    assetAudioPath: alarmAudioPath(group.soundId),
     loopAudio: true,
     vibrate: true,
     warningNotificationOnKill: true,
     androidFullScreenIntent: true,
     androidStopAlarmOnTermination: false,
-    volumeSettings: _volumeSettingsFor(group),
+    allowAlarmOverlap: true,
+    allowSameSecondScheduling: true,
+    androidAlarmClock: true,
+    volumeSettings: _volumeSettingsFor(group, scheduled.alarmId),
     notificationSettings: _notificationSettingsFor(group),
-    payload: group.id,
+    payload: encodeRingPayload(
+      groupId: scheduled.groupId,
+      alarmId: scheduled.alarmId,
+    ),
+  );
+}
+
+/// Builds the "test this group now" ring: the group's first enabled alarm,
+/// under [testOsAlarmId], firing at [fireAt], with a test payload.
+AlarmSettings toTestAlarmSettings(
+  AlarmGroup group, {
+  required DateTime fireAt,
+}) {
+  final first =
+      (group.alarms.where((a) => a.enabled).toList()
+            ..sort((a, b) => a.timeMinutes.compareTo(b.timeMinutes)))
+          .first;
+  final settings = toAlarmSettings(
+    ScheduledAlarm(
+      osAlarmId: testOsAlarmId,
+      fireAtUtc: fireAt.toUtc(),
+      groupId: group.id,
+      alarmId: first.id,
+    ),
+    group,
+  );
+  return settings.copyWith(
+    payload: () =>
+        encodeRingPayload(groupId: group.id, alarmId: first.id, isTest: true),
   );
 }
 
@@ -109,20 +160,23 @@ AlarmSettings toSnoozeAlarmSettings(
   return toAlarmSettings(scheduled, group);
 }
 
-VolumeSettings _volumeSettingsFor(AlarmGroup group) {
+VolumeSettings _volumeSettingsFor(AlarmGroup group, String alarmId) {
   final fade = group.volumeFadeIn;
-  // Null volume = ramp to / use the current system alarm volume. With fade the
-  // alarm eases in from silence to the user's alarm-stream level.
+  // Null volume = the user's alarm-stream level; escalation sets an explicit
+  // level, which the plugin restores afterwards.
+  final volume = ringProfileFor(group, alarmId).volume;
   if (fade > Duration.zero) {
-    return VolumeSettings.fade(fadeDuration: fade);
+    return VolumeSettings.fade(fadeDuration: fade, volume: volume);
   }
-  return const VolumeSettings.fixed();
+  return VolumeSettings.fixed(volume: volume);
 }
 
 NotificationSettings _notificationSettingsFor(AlarmGroup group) {
+  final wakeProof = group.dismissMode == DismissMode.wakeProof;
   return NotificationSettings(
     title: group.name,
     body: 'Wake up',
-    stopButton: 'Stop',
+    stopButton: wakeProof ? null : 'Stop',
+    androidStopAlarmOnDismiss: !wakeProof,
   );
 }
