@@ -6,8 +6,8 @@
 /// host-testable.
 ///
 /// ## Lifecycle
-/// 1. Native alarm fires → platform wiring calls [present] with the group +
-///    alarm id.
+/// 1. Native alarm fires → `ringCoordinatorProvider` calls [present] with the
+///    group, the alarm id and the OS alarm actually sounding.
 /// 2. Controller computes [RingPosition], sets [state], and starts the
 ///    auto-silence timer.
 /// 3. User action:
@@ -15,19 +15,23 @@
 ///    - [snooze] — re-fire once at `now + snoozeDuration`; chain keeps running;
 ///      session stays active with [RingingSession.snoozed] = true.
 ///    - [stopAllRemaining] — "I'm up"; cancels today's chain; session ends.
-/// 4. If ignored: after [AlarmGroup.ringDuration] the auto-silence timer fires,
-///    marks [RingingSession.missed] = true (for wake stats), and leaves the
-///    session visible so the UI and stats layer can observe the miss. The chain
-///    is NOT cancelled (next alarm fires on its own schedule).
+/// 4. If ignored: after the nag's ring duration ([ringProfileFor]) the
+///    auto-silence timer fires, marks [RingingSession.missed] = true (for wake
+///    stats) and silences the OS alarm. The chain is NOT cancelled (next alarm
+///    fires on its own schedule).
+/// 5. Stopped outside the app (notification Stop / swipe):
+///    [dismissedExternally] clears the session.
 library;
 
 import 'dart:async';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:wake/models/alarm_models.dart';
+import 'package:wake/services/escalation.dart';
 import 'package:wake/services/ring_position.dart';
 import 'package:wake/state/alarm_scheduler_provider.dart';
 import 'package:wake/state/clock_provider.dart';
+import 'package:wake/state/group_list_provider.dart';
 import 'package:wake/state/timer_factory_provider.dart';
 
 part 'ringing_controller.g.dart';
@@ -43,6 +47,8 @@ class RingingSession {
     required this.alarm,
     required this.position,
     required this.startedAt,
+    required this.ringingOsAlarmId,
+    this.isTest = false,
     this.snoozed = false,
     this.missed = false,
   });
@@ -60,12 +66,21 @@ class RingingSession {
   /// Supplied by [clockProvider]; deterministic in tests.
   final DateTime startedAt;
 
+  /// The OS alarm actually sounding: the chain id, a snooze id or the test id.
+  final int ringingOsAlarmId;
+
+  /// A "test this group now" ring: snooze and stop-all act as stop.
+  final bool isTest;
+
   /// True after [RingingController.snooze] — the chain keeps running.
   final bool snoozed;
 
   /// True after the auto-silence timer fires — alarm was ignored.
   /// The chain is NOT cancelled; this is information for wake stats.
   final bool missed;
+
+  /// Still ringing and awaiting the user (neither snoozed nor missed).
+  bool get isActive => !snoozed && !missed;
 
   RingingSession copyWith({
     AlarmGroup? group,
@@ -80,6 +95,8 @@ class RingingSession {
       alarm: alarm ?? this.alarm,
       position: position ?? this.position,
       startedAt: startedAt ?? this.startedAt,
+      ringingOsAlarmId: ringingOsAlarmId,
+      isTest: isTest,
       snoozed: snoozed ?? this.snoozed,
       missed: missed ?? this.missed,
     );
@@ -87,8 +104,9 @@ class RingingSession {
 
   @override
   String toString() =>
-      'RingingSession(alarm: ${alarm.id}, position: $position, '
-      'snoozed: $snoozed, missed: $missed)';
+      'RingingSession(alarm: ${alarm.id}, os: $ringingOsAlarmId, '
+      'position: $position, test: $isTest, snoozed: $snoozed, '
+      'missed: $missed)';
 }
 
 // ─── RingingController ────────────────────────────────────────────────────────
@@ -108,14 +126,18 @@ class RingingController extends _$RingingController {
 
   /// Starts a ringing session for [firingAlarmId] within [group].
   ///
-  /// Cancels any previous session's auto-silence timer, computes the chain
-  /// position, stamps [RingingSession.startedAt] from [clockProvider], and
-  /// starts the [AlarmGroup.ringDuration] auto-silence timer.
+  /// [osAlarmId] is the OS alarm sounding (defaults to the chain alarm's id;
+  /// differs for a snooze re-fire or a test ring). Cancels any previous
+  /// session's auto-silence timer, computes the chain position, stamps
+  /// [RingingSession.startedAt] from [clockProvider], and starts the nag's
+  /// auto-silence timer ([ringProfileFor] — longer for escalated nags).
   ///
   /// Throws [ArgumentError] if [firingAlarmId] is not in [group].
   void present({
     required AlarmGroup group,
     required String firingAlarmId,
+    int? osAlarmId,
+    bool isTest = false,
   }) {
     _cancelTimer();
 
@@ -137,10 +159,15 @@ class RingingController extends _$RingingController {
       alarm: alarm,
       position: position,
       startedAt: now,
+      ringingOsAlarmId: osAlarmId ?? alarm.osAlarmId,
+      isTest: isTest,
     );
 
     final factory = ref.read(timerFactoryProvider);
-    _silenceTimer = factory(group.ringDuration, _onAutoSilence);
+    _silenceTimer = factory(
+      ringProfileFor(group, firingAlarmId).ringDuration,
+      _onAutoSilence,
+    );
   }
 
   /// Silences this alarm only. Session ends; chain is untouched.
@@ -154,7 +181,7 @@ class RingingController extends _$RingingController {
     if (session == null) return;
     _cancelTimer();
     final scheduler = await ref.read(alarmSchedulerProvider.future);
-    await scheduler.stop(session.alarm.osAlarmId);
+    await scheduler.stop(session.ringingOsAlarmId);
     state = null;
   }
 
@@ -165,14 +192,15 @@ class RingingController extends _$RingingController {
   Future<void> snooze() async {
     final session = state;
     if (session == null) return;
+    if (session.isTest) return stop();
 
     // The alarm is handled (snoozed), not ignored — cancel the auto-silence
     // timer so it can't later mark this session `missed`.
     _cancelTimer();
     final scheduler = await ref.read(alarmSchedulerProvider.future);
-    // Silence the currently-ringing chain alarm before scheduling the re-fire,
-    // otherwise the foreground-service audio keeps playing under the snooze.
-    await scheduler.stop(session.alarm.osAlarmId);
+    // Silence the ringing OS alarm before scheduling the re-fire, otherwise
+    // the foreground-service audio keeps playing under the snooze.
+    await scheduler.stop(session.ringingOsAlarmId);
     await scheduler.snooze(
       alarm: session.alarm,
       group: session.group,
@@ -183,28 +211,43 @@ class RingingController extends _$RingingController {
 
   /// "I'm up" — cancels all of this group's alarms still pending today.
   ///
-  /// Session ends. The group stays armed for future recurrence (handled by the
-  /// scheduler implementation). Build-spec §4 "Stop all remaining".
+  /// Session ends. A repeating group skips the rest of today and stays armed;
+  /// a one-shot group is disarmed ([GroupList.stopRemaining]). Build-spec §4
+  /// "Stop all remaining".
   Future<void> stopAllRemaining() async {
     final session = state;
     if (session == null) return;
+    if (session.isTest) return stop();
 
     _cancelTimer();
-    final scheduler = await ref.read(alarmSchedulerProvider.future);
-    await scheduler.stopAllRemaining(session.group);
+    await ref.read(groupListProvider.notifier).stopRemaining(session.group);
+    state = null;
+  }
+
+  /// The ringing OS alarm was stopped outside the app (notification Stop or
+  /// swipe): drop the session without touching the scheduler.
+  void dismissedExternally() {
+    _cancelTimer();
     state = null;
   }
 
   // ─── Private ────────────────────────────────────────────────────────────────
 
-  /// Called when the [AlarmGroup.ringDuration] timer fires with no user action.
+  /// Called when the ring-duration timer fires with no user action.
   ///
-  /// Marks [RingingSession.missed] = true (build-spec §4 "Ignored"). Does NOT
-  /// cancel the chain — the next alarm fires on its own schedule.
+  /// Marks [RingingSession.missed] = true (build-spec §4 "Ignored") and
+  /// silences the OS alarm (it loops until stopped). Does NOT cancel the chain
+  /// — the next alarm fires on its own schedule.
   void _onAutoSilence() {
     final session = state;
     if (session == null) return;
     state = session.copyWith(missed: true);
+    unawaited(_silence(session.ringingOsAlarmId));
+  }
+
+  Future<void> _silence(int osAlarmId) async {
+    final scheduler = await ref.read(alarmSchedulerProvider.future);
+    await scheduler.stop(osAlarmId);
   }
 
   void _cancelTimer() {

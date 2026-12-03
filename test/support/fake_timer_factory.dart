@@ -20,7 +20,11 @@ class FakeTimerFactory {
   _FakeTimer? _pending;
 
   /// Called by the ringing controller to schedule the auto-silence callback.
+  /// Duration of the most recently created timer.
+  Duration? lastDuration;
+
   Timer call(Duration duration, void Function() callback) {
+    lastDuration = duration;
     final t = _FakeTimer(duration, callback);
     _pending = t;
     return t;

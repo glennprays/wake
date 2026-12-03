@@ -11,9 +11,8 @@
 /// **Async model:** [testWidgets] runs in a fake-async zone. Riverpod async
 /// providers (alarmSchedulerProvider) resolve in microtasks between pump()
 /// calls. [FakeTimerFactory] pins the auto-silence timer so it never fires
-/// mid-test. [InMemoryAlarmRepository] is NOT needed here — the ringing
-/// controller only reads alarmSchedulerProvider, clockProvider, and
-/// timerFactoryProvider.
+/// mid-test. [InMemoryAlarmRepository] backs "stop all remaining", which goes
+/// through GroupList.
 ///
 /// Session is set by calling [RingingController.present] on the notifier
 /// obtained via [ProviderScope.containerOf] after the widget tree is pumped.
@@ -22,8 +21,11 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:timezone/data/latest.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
 import 'package:wake/models/alarm_models.dart';
 import 'package:wake/services/fake_alarm_scheduler.dart';
+import 'package:wake/state/alarm_repository_provider.dart';
 import 'package:wake/state/alarm_scheduler_provider.dart';
 import 'package:wake/state/clock_provider.dart';
 import 'package:wake/state/ringing_controller.dart';
@@ -32,6 +34,7 @@ import 'package:wake/theme/app_theme.dart';
 import 'package:wake/ui/ringing/ringing_screen.dart';
 
 import '../support/fake_timer_factory.dart';
+import '../support/in_memory_alarm_repository.dart';
 
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
 
@@ -82,6 +85,12 @@ Widget _wrap(
       // Override with synchronous FakeAlarmScheduler — Riverpod wraps it in
       // Future.value() automatically for FutureProvider overrides.
       alarmSchedulerProvider.overrideWith((ref) => scheduler),
+      alarmRepositoryProvider.overrideWith(
+        (ref) async => InMemoryAlarmRepository(),
+      ),
+      timezoneLocationProvider.overrideWith(
+        (ref) => () => tz.getLocation('Etc/UTC'),
+      ),
     ],
     child: MaterialApp(
       theme: buildWakeTheme(),
@@ -134,6 +143,7 @@ Future<void> _present(
 // ─── Tests ────────────────────────────────────────────────────────────────────
 
 void main() {
+  setUpAll(tzdata.initializeTimeZones);
   // ── 1. Position copy ──────────────────────────────────────────────────────
 
   group('position copy', () {

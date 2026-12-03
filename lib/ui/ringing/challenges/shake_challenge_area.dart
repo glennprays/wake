@@ -22,6 +22,7 @@ library;
 import 'dart:async' show StreamSubscription, runZonedGuarded;
 import 'dart:math' show sqrt;
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 import 'package:wake/services/wake_challenges.dart';
@@ -171,20 +172,21 @@ class _ShakeChallengeAreaState extends State<ShakeChallengeArea> {
         // ── Progress bar ──────────────────────────────────────────────────
         _ShakeProgressBar(progress: progressValue),
         const SizedBox(height: 16),
-        // ── Simulate-motion affordance ────────────────────────────────────
-        GestureDetector(
-          key: const Key('shake_simulate'),
-          onTap: _simulateShake,
-          behavior: HitTestBehavior.opaque,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Text(
-              'tap to simulate motion',
-              textAlign: TextAlign.center,
-              style: tok.captionStyle(color: tok.onDawnHint),
+        // ── Simulate-motion affordance (debug builds only) ────────────────
+        if (kDebugMode)
+          GestureDetector(
+            key: const Key('shake_simulate'),
+            onTap: _simulateShake,
+            behavior: HitTestBehavior.opaque,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                'tap to simulate motion',
+                textAlign: TextAlign.center,
+                style: tok.captionStyle(color: tok.onDawnHint),
+              ),
             ),
           ),
-        ),
         const SizedBox(height: 14),
         // ── SNOOZE — hidden when group.snoozeEnabled is false ─────────────
         if (group.snoozeEnabled)

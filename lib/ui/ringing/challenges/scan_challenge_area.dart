@@ -25,6 +25,7 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -161,11 +162,11 @@ class _ScanChallengeAreaState extends State<ScanChallengeArea>
           style: tok.sectionHeader(size: 11, color: tok.onDawnEyebrow),
         ),
         const SizedBox(height: 16),
-        // ── Viewfinder — tap triggers simulate ────────────────────────────
+        // ── Viewfinder — tap simulates a scan in debug builds only ────────
         Center(
           child: GestureDetector(
             key: const Key('scan_viewfinder'),
-            onTap: _triggerSuccess,
+            onTap: kDebugMode ? _triggerSuccess : null,
             behavior: HitTestBehavior.opaque,
             child: _Viewfinder(
               size: 184,
@@ -191,12 +192,13 @@ class _ScanChallengeAreaState extends State<ScanChallengeArea>
               ),
             ),
           ),
-        // ── Simulate hint ─────────────────────────────────────────────────
-        Text(
-          'tap viewfinder to simulate',
-          textAlign: TextAlign.center,
-          style: tok.captionStyle(color: tok.onDawnHint),
-        ),
+        // ── Simulate hint (debug builds only) ─────────────────────────────
+        if (kDebugMode)
+          Text(
+            'tap viewfinder to simulate',
+            textAlign: TextAlign.center,
+            style: tok.captionStyle(color: tok.onDawnHint),
+          ),
         const SizedBox(height: 16),
         // ── SNOOZE — hidden when group.snoozeEnabled is false ─────────────
         if (group.snoozeEnabled)

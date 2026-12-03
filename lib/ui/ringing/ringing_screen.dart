@@ -4,20 +4,18 @@
 /// warm dawn radial gradient [tok.dawnGradient] and uses on-dawn text colors at
 /// graded opacities (DESIGN_BRIEF §1, §5).
 ///
-/// ## Lifecycle
-/// Reads [ringingControllerProvider] and auto-dismisses (Navigator.maybePop)
-/// when the session becomes null, snoozed, or missed.
-///
-/// ## Entry point
-/// Call [RingingScreen.show] from the platform alarm-trigger wiring. A static
-/// [presentDebug] helper is provided for development/test use until native
-/// wiring lands.
+/// ## Presentation
+/// Not a route: `WakeApp` overlays it above the app navigator while
+/// [ringingControllerProvider] holds an active session, and removes it when the
+/// session ends, snoozes or misses. Because it sits above the navigator,
+/// nothing under `lib/ui/ringing/` may use `Navigator`, `showDialog`,
+/// `Tooltip` or `TextField`.
 ///
 /// ## Challenge seam
-/// The dismiss-action area is isolated in [_buildDismissArea]. When wake-proof
-/// challenges land (next task), switch on [AlarmGroup.dismissMode] /
-/// [AlarmGroup.wakeProofType] there and return the challenge widget. The seam
-/// contract is documented in [TapDismissArea].
+/// The dismiss-action area is isolated in [_buildDismissArea], which switches
+/// on [AlarmGroup.dismissMode] / [AlarmGroup.wakeProofType]. The seam contract
+/// is documented in [TapDismissArea]. The area is keyed by the ringing OS
+/// alarm so challenge state resets when a newer nag takes over.
 ///
 /// ## Reduced motion
 /// Sunrise gradient stays fully visible but static — color is content, not
@@ -47,20 +45,6 @@ class RingingScreen extends ConsumerStatefulWidget {
     this.mathChallengeRandom,
   });
 
-  /// Pushes [RingingScreen] as a full-screen route.
-  ///
-  /// Call this from the platform alarm-fire wiring once native triggering
-  /// is implemented. In the meantime [presentDebug] provides a quick entry
-  /// for development and widget tests.
-  static Future<void> show(BuildContext context) {
-    return Navigator.of(context, rootNavigator: true).push<void>(
-      MaterialPageRoute(
-        fullscreenDialog: true,
-        builder: (_) => const RingingScreen(),
-      ),
-    );
-  }
-
   /// Seeded [Random] injected into [MathChallengeArea] for test/golden
   /// determinism. Null in production — uses [Random()] in the challenge widget.
   final Random? mathChallengeRandom;
@@ -74,9 +58,6 @@ class _RingingScreenState extends ConsumerState<RingingScreen>
   // ── Animation controllers ────────────────────────────────────────────────
   late final AnimationController _sunriseCtrl;
   late final AnimationController _breatheCtrl;
-
-  // ── Dismissal guard ──────────────────────────────────────────────────────
-  bool _dismissScheduled = false;
 
   // ── Status clock ─────────────────────────────────────────────────────────
   late DateTime _statusTime;
@@ -133,25 +114,15 @@ class _RingingScreenState extends ConsumerState<RingingScreen>
     super.dispose();
   }
 
-  // ─── Dismiss helpers ────────────────────────────────────────────────────
-
-  void _scheduleDismiss() {
-    if (_dismissScheduled || !mounted) return;
-    _dismissScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) Navigator.of(context).maybePop();
-    });
-  }
-
   // ─── Action callbacks (forwarded to the controller) ─────────────────────
 
   void _handleStop() {
-    // ignore: discarded_futures — fire-and-forget; listen() below handles pop.
+    // ignore: discarded_futures — the overlay goes when the session ends.
     ref.read(ringingControllerProvider.notifier).stop();
   }
 
   void _handleSnooze() {
-    // ignore: discarded_futures — fire-and-forget; listen() below handles pop.
+    // ignore: discarded_futures — the overlay goes when the session ends.
     ref.read(ringingControllerProvider.notifier).snooze();
   }
 
@@ -169,6 +140,13 @@ class _RingingScreenState extends ConsumerState<RingingScreen>
   // [TapDismissArea]: calls [onStop] to dismiss, [onSnooze] for snooze, and
   // never hides the "stop all remaining" row (rendered by the caller).
   Widget _buildDismissArea(RingingSession session) {
+    return KeyedSubtree(
+      key: ValueKey(session.ringingOsAlarmId),
+      child: _dismissAreaFor(session),
+    );
+  }
+
+  Widget _dismissAreaFor(RingingSession session) {
     final group = session.group;
 
     if (group.dismissMode == DismissMode.wakeProof) {
@@ -209,13 +187,6 @@ class _RingingScreenState extends ConsumerState<RingingScreen>
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(ringingControllerProvider);
-
-    // Auto-dismiss on terminal states.
-    ref.listen<RingingSession?>(ringingControllerProvider, (prev, next) {
-      if (next == null || next.snoozed || next.missed) {
-        _scheduleDismiss();
-      }
-    });
 
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
 

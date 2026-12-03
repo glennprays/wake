@@ -7,14 +7,18 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:timezone/data/latest.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
 import 'package:wake/models/alarm_models.dart';
 import 'package:wake/services/fake_alarm_scheduler.dart';
+import 'package:wake/state/alarm_repository_provider.dart';
 import 'package:wake/state/alarm_scheduler_provider.dart';
 import 'package:wake/state/clock_provider.dart';
 import 'package:wake/state/ringing_controller.dart';
 import 'package:wake/state/timer_factory_provider.dart';
 
 import '../support/fake_timer_factory.dart';
+import '../support/in_memory_alarm_repository.dart';
 
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
 
@@ -66,6 +70,13 @@ _Rig _makeRig() {
       alarmSchedulerProvider.overrideWith((ref) => scheduler),
       timerFactoryProvider.overrideWith((ref) => fakeTimer.call),
       clockProvider.overrideWith((ref) => () => _now),
+      // stopAllRemaining goes through GroupList, which reads repo and zone.
+      alarmRepositoryProvider.overrideWith(
+        (ref) async => InMemoryAlarmRepository(),
+      ),
+      timezoneLocationProvider.overrideWith(
+        (ref) => () => tz.getLocation('Etc/UTC'),
+      ),
     ],
   );
   addTearDown(container.dispose);
@@ -79,6 +90,8 @@ _Rig _makeRig() {
 // ─── Tests ────────────────────────────────────────────────────────────────────
 
 void main() {
+  setUpAll(tzdata.initializeTimeZones);
+
   group('RingingController', () {
     // ── present ──────────────────────────────────────────────────────────────
 
