@@ -9,6 +9,7 @@
 library;
 
 import 'package:just_audio/just_audio.dart';
+import 'package:wake/services/sound_catalog.dart';
 
 // ─── Interface ────────────────────────────────────────────────────────────────
 
@@ -48,7 +49,11 @@ abstract class AudioPreview {
 /// On CI / host-test runners, this class is replaced by [FakeAudioPreview]
 /// injected via `audioPreviewServiceProvider.overrideWithValue(...)`.
 class JustAudioPreview implements AudioPreview {
-  JustAudioPreview() : _player = AudioPlayer();
+  JustAudioPreview({this.filePathFor}) : _player = AudioPlayer();
+
+  /// Resolves an imported sound id to its absolute file path; null while the
+  /// sound library is not loaded (imported preview skipped).
+  final String Function(String soundId)? filePathFor;
 
   final AudioPlayer _player;
   String? _previewingId;
@@ -58,17 +63,24 @@ class JustAudioPreview implements AudioPreview {
 
   @override
   Future<void> play(String soundId) async {
+    final AudioSource source;
+    final filePathFor = this.filePathFor;
+    if (isBundledSound(soundId)) {
+      source = AudioSource.asset('assets/sounds/$soundId.mp3');
+    } else if (isImportedSound(soundId) && filePathFor != null) {
+      source = AudioSource.file(filePathFor(soundId));
+    } else {
+      return stop();
+    }
     try {
       _previewingId = soundId;
       await _player.stop();
       await _player.setLoopMode(LoopMode.one);
-      await _player.setAudioSource(
-        AudioSource.asset('assets/sounds/$soundId.mp3'),
-      );
+      await _player.setAudioSource(source);
       // Fire-and-forget: the future resolves only when playback ends/is stopped.
       _player.play().catchError((_) {}); // ignore: discarded_futures
     } catch (_) {
-      // Silence: missing asset (system sounds), no audio hardware, etc.
+      // Silence: unreadable file, no audio hardware, etc.
       _previewingId = null;
     }
   }

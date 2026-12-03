@@ -11,6 +11,7 @@ library;
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:wake/services/audio_preview_service.dart';
+import 'package:wake/state/sound_library_provider.dart';
 
 part 'audio_preview_provider.g.dart';
 
@@ -20,7 +21,8 @@ part 'audio_preview_provider.g.dart';
 /// cleaned up automatically when the picker route is popped.
 @riverpod
 AudioPreview audioPreviewService(Ref ref) {
-  final svc = JustAudioPreview();
+  final library = ref.watch(soundLibraryProvider).value;
+  final svc = JustAudioPreview(filePathFor: library?.absolutePath);
   ref.onDispose(svc.dispose);
   return svc;
 }

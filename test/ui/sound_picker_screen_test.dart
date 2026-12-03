@@ -13,14 +13,19 @@
 ///
 /// Provider injection: [audioPreviewServiceProvider] is overridden with
 /// [FakeAudioPreview] so no just_audio calls reach the host runner.
-/// [alarmRepositoryProvider] / [alarmSchedulerProvider] are NOT needed here
-/// because [SoundPickerScreen] does not read those providers.
+/// [importedSoundsProvider] is overridden with an empty list (no file I/O);
+/// the import case swaps in an in-memory [SoundLibrary].
 library;
+
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wake/services/sound_catalog.dart';
+import 'package:wake/services/sound_library.dart';
 import 'package:wake/state/audio_preview_provider.dart';
+import 'package:wake/state/sound_library_provider.dart';
 import 'package:wake/theme/app_theme.dart';
 import 'package:wake/ui/editor/sound_picker_screen.dart';
 import 'package:wake/ui/widgets/eq_bars.dart';
@@ -37,6 +42,7 @@ Widget _wrap({
   return ProviderScope(
     overrides: [
       audioPreviewServiceProvider.overrideWithValue(fake),
+      importedSoundsProvider.overrideWith((ref) async => <String>[]),
     ],
     child: MaterialApp(
       theme: buildWakeTheme(),
@@ -176,7 +182,10 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [audioPreviewServiceProvider.overrideWithValue(fake)],
+        overrides: [
+          audioPreviewServiceProvider.overrideWithValue(fake),
+          importedSoundsProvider.overrideWith((ref) async => <String>[]),
+        ],
         child: MaterialApp(
           theme: buildWakeTheme(),
           darkTheme: buildWakeTheme(),
@@ -229,7 +238,10 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [audioPreviewServiceProvider.overrideWithValue(fake)],
+        overrides: [
+          audioPreviewServiceProvider.overrideWithValue(fake),
+          importedSoundsProvider.overrideWith((ref) async => <String>[]),
+        ],
         child: MaterialApp(
           theme: buildWakeTheme(),
           darkTheme: buildWakeTheme(),
@@ -321,4 +333,109 @@ void main() {
       findsOneWidget,
     );
   });
+
+  // ── 12. Legacy system ids read as "Default alarm" ────────────────────────
+
+  testWidgets('a legacy system id selects Default alarm', (tester) async {
+    final fake = FakeAudioPreview();
+    await tester.pumpWidget(_wrap(fake: fake, initialSoundId: 'system_cesium'));
+    await _settle(tester);
+
+    expect(find.text('Cesium'), findsNothing);
+    final row = find.ancestor(
+      of: find.text('Default alarm'),
+      matching: find.byType(GestureDetector),
+    );
+    final text = tester.widget<Text>(
+      find.descendant(of: row.first, matching: find.text('Default alarm')),
+    );
+    expect(text.style!.fontWeight, FontWeight.w600, reason: 'selected row');
+  });
+
+  // ── 13. Add from Files imports, selects and returns the sound ────────────
+
+  testWidgets('Add from Files imports and DONE returns the new id',
+      (tester) async {
+    final fake = FakeAudioPreview();
+    final library = _MemorySoundLibrary();
+    String? result;
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          audioPreviewServiceProvider.overrideWithValue(fake),
+          soundLibraryProvider.overrideWith((ref) async => library),
+          pickAudioFileProvider.overrideWith(
+            (ref) => () async =>
+                (name: 'rain.mp3', bytes: Uint8List.fromList([1, 2, 3])),
+          ),
+        ],
+        child: MaterialApp(
+          theme: buildWakeTheme(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          home: Builder(
+            builder: (ctx) => TextButton(
+              onPressed: () async {
+                result = await Navigator.of(ctx).push<String?>(
+                  MaterialPageRoute<String?>(
+                    builder: (_) => const SoundPickerScreen(soundId: 'pulse'),
+                  ),
+                );
+              },
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    tester.view.physicalSize = const Size(800, 2000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.tap(find.text('Open'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await _settle(tester);
+
+    await tester.tap(find.text('Add from Files… ›'));
+    await _settle(tester);
+
+    expect(find.text('rain'), findsOneWidget);
+    expect(fake.playedIds.last, 'file:rain.mp3');
+
+    await tester.tap(find.text('DONE'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await _settle(tester);
+    expect(result, 'file:rain.mp3');
+  });
+}
+
+/// In-memory [SoundLibrary]: no file I/O inside the fake-async test zone.
+class _MemorySoundLibrary implements SoundLibrary {
+  final List<String> _names = [];
+
+  @override
+  Future<List<String>> list() async =>
+      [for (final n in _names..sort()) importedSoundId(n)];
+
+  @override
+  Future<bool> exists(String soundId) async =>
+      _names.contains(importedFileName(soundId));
+
+  @override
+  String absolutePath(String soundId) => '/mem/${importedFileName(soundId)}';
+
+  @override
+  Future<String> importSound({
+    required String name,
+    required Uint8List bytes,
+  }) async {
+    _names.add(name);
+    return importedSoundId(name);
+  }
 }

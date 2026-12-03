@@ -20,6 +20,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wake/models/alarm_models.dart';
+import 'package:wake/services/sound_catalog.dart';
 import 'package:wake/state/editor_controller.dart';
 import 'package:wake/theme/tokens.dart' as tok;
 import 'package:wake/ui/editor/sound_picker_screen.dart';
@@ -283,14 +284,6 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     final h = minutes ~/ 60;
     final m = minutes % 60;
     return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
-  }
-
-  static String _soundLabel(String soundId) {
-    if (soundId.isEmpty) return 'None';
-    return soundId
-        .split('_')
-        .map((w) => w.isEmpty ? '' : '${w[0].toUpperCase()}${w.substring(1)}')
-        .join(' ');
   }
 
   // ─── Build ─────────────────────────────────────────────────────────────────
@@ -674,7 +667,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  '${_soundLabel(draft.soundId)} ›',
+                  '${soundLabel(draft.soundId)} ›',
                   style: tok.bodyStyle(size: 14, color: tok.label),
                 ),
               ],

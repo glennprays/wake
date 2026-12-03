@@ -3,12 +3,15 @@
 /// Design source: DESIGN_BRIEF §5 "Sound picker (full-screen page)".
 ///
 /// Layout: header `‹ / Sound / DONE` • WAKE SOUNDS group (6 bundled tones) •
-/// FROM YOUR PHONE group (4 system tones + "Add from Files… ›") • footnote.
+/// FROM YOUR PHONE group (Default alarm, imported files, "Add from Files… ›")
+/// • footnote.
 ///
 /// Behaviour:
-/// - Tapping a row: updates [_selectedId], starts a looping audio preview via
-///   [audioPreviewServiceProvider] (bundled sounds only — system tones select
-///   but do not preview because device-ringtone playback is device-gated).
+/// - Tapping a row: updates [_selectedId] and starts a looping audio preview
+///   via [audioPreviewServiceProvider] (bundled and imported sounds; the
+///   device default tone selects without preview).
+/// - "Add from Files…": picks an audio file, copies it into the sound library,
+///   then selects and previews it. A refused file shows a snack bar.
 /// - DONE: pops with [_selectedId] so [EditorScreen] can call
 ///   [GroupEditorController.setSoundId].
 /// - Back (‹): pops without a value; Editor keeps its current soundId.
@@ -18,43 +21,16 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:wake/services/sound_catalog.dart';
+import 'package:wake/services/sound_library.dart';
 import 'package:wake/state/audio_preview_provider.dart';
+import 'package:wake/state/sound_library_provider.dart';
 import 'package:wake/theme/tokens.dart' as tok;
 import 'package:wake/ui/widgets/eq_bars.dart';
 import 'package:wake/ui/widgets/section_label.dart';
 
-// ─── Sound catalogue ─────────────────────────────────────────────────────────
-
-/// Bundled wake tones declared in pubspec + present under assets/sounds/.
-const _kBundledIds = {
-  'pulse',
-  'dawn_chorus',
-  'sonar',
-  'ascend',
-  'tremor',
-  'beacon',
-};
-
-/// (id, display name) pairs for the WAKE SOUNDS group.
-const _kWakeSounds = [
-  ('pulse', 'Pulse'),
-  ('dawn_chorus', 'Dawn Chorus'),
-  ('sonar', 'Sonar'),
-  ('ascend', 'Ascend'),
-  ('tremor', 'Tremor'),
-  ('beacon', 'Beacon'),
-];
-
-/// (id, display name) pairs for the FROM YOUR PHONE group.
-///
-/// Actual device-ringtone playback is device-gated; these rows select but
-/// do not trigger audio preview on a host runner.
-const _kPhoneSounds = [
-  ('system_default', 'Default alarm'),
-  ('system_cesium', 'Cesium'),
-  ('system_argon', 'Argon'),
-  ('system_helium', 'Helium'),
-];
+/// Whether [id] has audio the preview can play.
+bool _previewable(String id) => isBundledSound(id) || isImportedSound(id);
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
@@ -88,8 +64,8 @@ class _SoundPickerScreenState extends ConsumerState<SoundPickerScreen> {
   void initState() {
     super.initState();
     _selectedId = widget.soundId;
-    // Pre-set the eq indicator for the initial selection if it is bundled.
-    if (_kBundledIds.contains(_selectedId)) {
+    // Pre-set the eq indicator for the initial selection if it can play.
+    if (_previewable(_selectedId)) {
       _previewingId = _selectedId;
     }
   }
@@ -100,12 +76,31 @@ class _SoundPickerScreenState extends ConsumerState<SoundPickerScreen> {
     final service = ref.read(audioPreviewServiceProvider);
     setState(() {
       _selectedId = soundId;
-      _previewingId = _kBundledIds.contains(soundId) ? soundId : null;
+      _previewingId = _previewable(soundId) ? soundId : null;
     });
-    if (_kBundledIds.contains(soundId)) {
+    if (_previewable(soundId)) {
       service.play(soundId);
     } else {
       service.stop();
+    }
+  }
+
+  Future<void> _addFromFiles() async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final picked = await ref.read(pickAudioFileProvider)();
+      if (picked == null) return;
+      final library = await ref.read(soundLibraryProvider.future);
+      final id = await library.importSound(
+        name: picked.name,
+        bytes: picked.bytes,
+      );
+      ref.invalidate(importedSoundsProvider);
+      if (mounted) _onRowTap(id);
+    } on SoundImportException catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(e.message), behavior: SnackBarBehavior.floating),
+      );
     }
   }
 
@@ -125,6 +120,7 @@ class _SoundPickerScreenState extends ConsumerState<SoundPickerScreen> {
   Widget build(BuildContext context) {
     // ref.watch keeps the autoDispose provider alive while this screen is open.
     ref.watch(audioPreviewServiceProvider);
+    final imported = ref.watch(importedSoundsProvider).value ?? const [];
 
     // Auto-start preview for the initial selection on the first frame.
     if (!_autoPreviewScheduled && _previewingId != null) {
@@ -137,7 +133,7 @@ class _SoundPickerScreenState extends ConsumerState<SoundPickerScreen> {
     return Scaffold(
       backgroundColor: tok.bgNight,
       appBar: _buildAppBar(),
-      body: _buildBody(context),
+      body: _buildBody(context, imported),
     );
   }
 
@@ -177,7 +173,15 @@ class _SoundPickerScreenState extends ConsumerState<SoundPickerScreen> {
     );
   }
 
-  Widget _buildBody(BuildContext context) {
+  Widget _buildBody(BuildContext context, List<String> imported) {
+    // Anything neither bundled nor imported (incl. legacy system_* ids) plays
+    // the device default tone, so it shows as "Default alarm".
+    final defaultSelected =
+        !isBundledSound(_selectedId) && !imported.contains(_selectedId);
+    final phoneRows = <(String, String, bool)>[
+      (systemDefaultSoundId, 'Default alarm', defaultSelected),
+      for (final id in imported) (id, soundLabel(id), _selectedId == id),
+    ];
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -190,15 +194,15 @@ class _SoundPickerScreenState extends ConsumerState<SoundPickerScreen> {
             child: SectionLabel('Wake sounds'),
           ),
           const SizedBox(height: 8),
-          for (var i = 0; i < _kWakeSounds.length; i++) ...[
+          for (var i = 0; i < bundledSounds.length; i++) ...[
             _SoundRow(
-              soundId: _kWakeSounds[i].$1,
-              displayName: _kWakeSounds[i].$2,
-              isSelected: _selectedId == _kWakeSounds[i].$1,
-              isPreviewing: _previewingId == _kWakeSounds[i].$1,
-              onTap: () => _onRowTap(_kWakeSounds[i].$1),
+              soundId: bundledSounds[i].$1,
+              displayName: bundledSounds[i].$2,
+              isSelected: _selectedId == bundledSounds[i].$1,
+              isPreviewing: _previewingId == bundledSounds[i].$1,
+              onTap: () => _onRowTap(bundledSounds[i].$1),
             ),
-            if (i < _kWakeSounds.length - 1)
+            if (i < bundledSounds.length - 1)
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 18),
                 child: Divider(color: tok.border06, height: 1, thickness: 1),
@@ -214,15 +218,15 @@ class _SoundPickerScreenState extends ConsumerState<SoundPickerScreen> {
             child: SectionLabel('From your phone'),
           ),
           const SizedBox(height: 8),
-          for (var i = 0; i < _kPhoneSounds.length; i++) ...[
+          for (var i = 0; i < phoneRows.length; i++) ...[
             _SoundRow(
-              soundId: _kPhoneSounds[i].$1,
-              displayName: _kPhoneSounds[i].$2,
-              isSelected: _selectedId == _kPhoneSounds[i].$1,
-              isPreviewing: false, // system sounds never preview on host
-              onTap: () => _onRowTap(_kPhoneSounds[i].$1),
+              soundId: phoneRows[i].$1,
+              displayName: phoneRows[i].$2,
+              isSelected: phoneRows[i].$3,
+              isPreviewing: _previewingId == phoneRows[i].$1,
+              onTap: () => _onRowTap(phoneRows[i].$1),
             ),
-            if (i < _kPhoneSounds.length - 1)
+            if (i < phoneRows.length - 1)
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 18),
                 child: Divider(color: tok.border06, height: 1, thickness: 1),
@@ -232,7 +236,7 @@ class _SoundPickerScreenState extends ConsumerState<SoundPickerScreen> {
             padding: EdgeInsets.symmetric(horizontal: 18),
             child: Divider(color: tok.border06, height: 1, thickness: 1),
           ),
-          const _AddFromFilesRow(),
+          _AddFromFilesRow(onTap: _addFromFiles),
 
           // ── Footnote ────────────────────────────────────────────────────
           const SizedBox(height: 24),
@@ -379,16 +383,16 @@ class _RadioCircle extends StatelessWidget {
 
 // ─── Add from Files row ───────────────────────────────────────────────────────
 
-/// Placeholder row for future file-import feature.
-///
-/// Tapping it is a no-op; real file import is a later task.
+/// Opens the system file picker to import an audio file.
 class _AddFromFilesRow extends StatelessWidget {
-  const _AddFromFilesRow();
+  const _AddFromFilesRow({required this.onTap});
+
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: () {}, // no-op — file import is a later task
+      onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),

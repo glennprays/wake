@@ -19,6 +19,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wake/state/audio_preview_provider.dart';
+import 'package:wake/state/sound_library_provider.dart';
 import 'package:wake/theme/app_theme.dart';
 import 'package:wake/ui/editor/sound_picker_screen.dart';
 
@@ -56,6 +57,7 @@ Widget _wrap({required FakeAudioPreview fake, required String soundId}) {
   return ProviderScope(
     overrides: [
       audioPreviewServiceProvider.overrideWithValue(fake),
+      importedSoundsProvider.overrideWith((ref) async => <String>[]),
     ],
     child: MaterialApp(
       theme: buildWakeTheme(),
