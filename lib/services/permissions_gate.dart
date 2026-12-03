@@ -55,6 +55,9 @@ abstract interface class PermissionGate {
 
   /// Opens the OEM autostart manager.
   Future<void> openAutoStartSettings();
+
+  /// Android's Build.MANUFACTURER, or null when it cannot be read.
+  Future<String?> deviceManufacturer();
 }
 
 /// `permission_handler`-backed [PermissionGate].
@@ -121,6 +124,16 @@ class PermissionHandlerGate implements PermissionGate {
       await autostart.getAutoStartPermission();
     } catch (_) {
       // The OEM screen could not be opened; the note above still applies.
+    }
+  }
+
+  @override
+  Future<String?> deviceManufacturer() async {
+    try {
+      return await autostart.getDeviceManufacturer();
+    } catch (_) {
+      // Unreadable maker: no maker-specific note.
+      return null;
     }
   }
 }

@@ -121,13 +121,36 @@ void main() {
       );
     });
 
-    testWidgets('shows OEM autostart note', (tester) async {
-      await tester.pumpWidget(_wrap(const OnboardingScreen()));
+    testWidgets('Infinix phone shows the Infinix steps only', (tester) async {
+      final gate = FakePermissionGate()..manufacturer = 'INFINIX';
+      await tester.pumpWidget(_wrap(const OnboardingScreen(), gate: gate));
       await _pumpAndLoad(tester);
 
-      // The note mentions at least one of the aggressive-killer OEM brands.
-      expect(find.textContaining('Xiaomi'), findsOneWidget);
+      expect(find.textContaining('Infinix phones can close apps'),
+          findsOneWidget);
+      expect(find.textContaining('App launch'), findsOneWidget);
+      expect(find.textContaining('Xiaomi'), findsNothing);
     });
+
+    testWidgets('Xiaomi phone shows the Xiaomi steps', (tester) async {
+      final gate = FakePermissionGate()..manufacturer = 'Xiaomi';
+      await tester.pumpWidget(_wrap(const OnboardingScreen(), gate: gate));
+      await _pumpAndLoad(tester);
+
+      expect(find.textContaining('Autostart: turn on Wake'), findsOneWidget);
+    });
+
+    for (final maker in ['Google', null]) {
+      testWidgets('maker $maker shows no background note', (tester) async {
+        final gate = FakePermissionGate()..manufacturer = maker;
+        await tester.pumpWidget(_wrap(const OnboardingScreen(), gate: gate));
+        await _pumpAndLoad(tester);
+
+        expect(find.textContaining('can close apps in the background'),
+            findsNothing);
+        expect(find.textContaining('dontkillmyapp'), findsNothing);
+      });
+    }
 
     testWidgets('autostart action is hidden without an OEM manager',
         (tester) async {

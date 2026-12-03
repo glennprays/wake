@@ -64,4 +64,10 @@ class FakePermissionGate implements PermissionGate {
   Future<void> openAutoStartSettings() async {
     openAutoStartCalls++;
   }
+
+  /// The fake device's Build.MANUFACTURER; null by default.
+  String? manufacturer;
+
+  @override
+  Future<String?> deviceManufacturer() async => manufacturer;
 }

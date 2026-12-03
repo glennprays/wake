@@ -18,6 +18,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:wake/services/oem_guidance.dart';
 import 'package:wake/services/permissions_gate.dart';
 import 'package:wake/state/alarm_repository_provider.dart';
 import 'package:wake/state/onboarding_provider.dart';
@@ -79,14 +80,10 @@ class OnboardingScreen extends ConsumerWidget {
                       style: tok.captionStyle(),
                     ),
                     const SizedBox(height: 12),
-                    // ── OEM autostart note ────────────────────────────
-                    Text(
-                      'Some phones (Infinix, Xiaomi, Oppo, Samsung) close apps '
-                      'in the background. If an alarm is missed, let Wake run '
-                      'in the background in battery settings. dontkillmyapp.com '
-                      'has steps for your phone.',
-                      style: tok.captionStyle(),
-                    ),
+                    // ── Maker-specific background note (none on other phones) ──
+                    if (oemGuidanceFor(stateAsync.value?.manufacturer)
+                        case final guidance?)
+                      _OemNote(guidance: guidance),
                     if (stateAsync.value?.autoStartAvailable ?? false)
                       GestureDetector(
                         onTap: controller.openAutoStartSettings,
@@ -250,4 +247,41 @@ class _ContinueButton extends StatelessWidget {
       ),
     );
   }
+}
+
+// ─── Maker note ───────────────────────────────────────────────────────────────
+
+/// Background-killing steps for this phone's maker. Brightness-only hierarchy:
+/// intro and source line in caption gray, steps one step brighter.
+class _OemNote extends StatelessWidget {
+  const _OemNote({required this.guidance});
+
+  final OemGuidance guidance;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${guidance.brand} phones can close apps in the background. '
+            'If an alarm is missed:',
+            style: tok.captionStyle(),
+          ),
+          for (final step in guidance.steps)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                '· $step',
+                style: tok.captionStyle(color: tok.label),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              'dontkillmyapp.com has more for your phone.',
+              style: tok.captionStyle(),
+            ),
+          ),
+        ],
+      );
 }

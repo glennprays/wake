@@ -97,7 +97,7 @@ void main() {
     // Mixed state: Notifications granted, exact alarms + battery not granted.
     final gate = FakePermissionGate(
       notificationsStatus: PermissionStatus.granted,
-    );
+    )..manufacturer = 'INFINIX';
 
     tester.view.physicalSize = phoneSize * 3;
     tester.view.devicePixelRatio = 3.0;
