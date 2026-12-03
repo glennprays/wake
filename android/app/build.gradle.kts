@@ -5,7 +5,7 @@ plugins {
 }
 
 // AGP pin (research / .claude/rules/android-native.md): pinned to AGP 8.9.1 +
-// Gradle 8.11.1 + Kotlin 2.1.0 (android/settings.gradle.kts + the wrapper).
+// Gradle 8.11.1 + Kotlin 2.2.20 (android/settings.gradle.kts + the wrapper).
 // Flutter 3.44's defaults (AGP 9 / Gradle 9 / Kotlin 2.3) break the plugin set —
 // Gradle 9 removed jcenter(), which an older plugin still references. Stay on
 // 8.x; avoid AGP 8.6/8.7 (just_audio release-mode ExoPlayer bug). compile/target
