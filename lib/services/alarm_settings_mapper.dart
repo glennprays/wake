@@ -182,5 +182,7 @@ NotificationSettings _notificationSettingsFor(AlarmGroup group, String alarmId) 
     body: label ?? 'Time to get up',
     stopButton: wakeProof ? null : 'Stop',
     androidStopAlarmOnDismiss: !wakeProof,
+    // res/drawable/ic_stat_wake.xml: the ladder as a status-bar glyph.
+    icon: 'ic_stat_wake',
   );
 }

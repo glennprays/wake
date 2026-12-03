@@ -75,6 +75,7 @@ void main() {
       final s = toAlarmSettings(scheduled(), makeGroup(name: 'Gym'));
       expect(s.notificationSettings.title, 'Gym');
       expect(s.notificationSettings.stopButton, 'Stop');
+      expect(s.notificationSettings.icon, 'ic_stat_wake');
       expect(s.notificationSettings.body, isNotEmpty);
       // Voice: no exclamation marks.
       expect(s.notificationSettings.body.contains('!'), isFalse);

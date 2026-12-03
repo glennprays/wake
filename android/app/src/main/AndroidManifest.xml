@@ -41,7 +41,7 @@
     <uses-permission android:name="android.permission.CAMERA" />
 
     <application
-        android:label="wake"
+        android:label="Wake"
         android:name=".WakeApplication"
         android:icon="@mipmap/ic_launcher">
         <activity
