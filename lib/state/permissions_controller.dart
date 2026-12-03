@@ -21,6 +21,7 @@ class PermissionsState {
     required this.exactAlarm,
     required this.batteryOptimization,
     this.autoStartAvailable = false,
+    this.manufacturer,
   });
 
   final PermissionStatus notifications;
@@ -29,6 +30,9 @@ class PermissionsState {
 
   /// The device has an OEM autostart manager worth pointing at.
   final bool autoStartAvailable;
+
+  /// Android's Build.MANUFACTURER, or null when unknown.
+  final String? manufacturer;
 
   /// True when the two essential permissions (notifications + exact alarms)
   /// are both granted.
@@ -44,12 +48,14 @@ class PermissionsState {
     PermissionStatus? exactAlarm,
     PermissionStatus? batteryOptimization,
     bool? autoStartAvailable,
+    String? manufacturer,
   }) =>
       PermissionsState(
         notifications: notifications ?? this.notifications,
         exactAlarm: exactAlarm ?? this.exactAlarm,
         batteryOptimization: batteryOptimization ?? this.batteryOptimization,
         autoStartAvailable: autoStartAvailable ?? this.autoStartAvailable,
+        manufacturer: manufacturer ?? this.manufacturer,
       );
 }
 
@@ -79,17 +85,20 @@ class PermissionsController extends _$PermissionsController {
   @override
   Future<PermissionsState> build() async {
     final gate = ref.read(permissionsGateProvider);
-    final (notifications, exactAlarm, battery, autoStart) = await (
+    final (notifications, exactAlarm, battery, autoStart, manufacturer) =
+        await (
       gate.notificationStatus(),
       gate.exactAlarmStatus(),
       gate.batteryOptimizationStatus(),
       gate.autoStartAvailable(),
+      gate.deviceManufacturer(),
     ).wait;
     return PermissionsState(
       notifications: notifications,
       exactAlarm: exactAlarm,
       batteryOptimization: battery,
       autoStartAvailable: autoStart,
+      manufacturer: manufacturer,
     );
   }
 

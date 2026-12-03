@@ -15,6 +15,7 @@
 ///
 /// **Checking fidelity:**
 ///   flutter test test/ui/onboarding_screen_golden_test.dart
+@Tags(['golden'])
 library;
 
 import 'package:flutter/material.dart';
@@ -97,7 +98,7 @@ void main() {
     // Mixed state: Notifications granted, exact alarms + battery not granted.
     final gate = FakePermissionGate(
       notificationsStatus: PermissionStatus.granted,
-    );
+    )..manufacturer = 'INFINIX';
 
     tester.view.physicalSize = phoneSize * 3;
     tester.view.devicePixelRatio = 3.0;

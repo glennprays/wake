@@ -12,6 +12,7 @@
 ///
 /// **Checking fidelity:**
 ///   flutter test test/ui/sound_picker_golden_test.dart
+@Tags(['golden'])
 library;
 
 import 'package:flutter/material.dart';

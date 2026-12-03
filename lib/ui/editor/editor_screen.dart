@@ -25,6 +25,8 @@ import 'package:wake/services/sound_catalog.dart';
 import 'package:wake/state/editor_controller.dart';
 import 'package:wake/theme/tokens.dart' as tok;
 import 'package:wake/ui/editor/sound_picker_screen.dart';
+import 'package:wake/services/permissions_gate.dart';
+import 'package:wake/state/permissions_controller.dart';
 import 'package:wake/ui/widgets/action_error.dart';
 import 'package:wake/ui/widgets/day_picker.dart';
 import 'package:wake/ui/widgets/generator_field.dart';
@@ -54,6 +56,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   int _startMinutes = 360; // 06:00 default
   int _intervalMinutes = 7;
   int _count = 5;
+
+  // Scan was picked but the camera was refused: Scan stays unselected and a
+  // hint points at the fix.
+  bool _cameraRefused = false;
 
   @override
   void initState() {
@@ -98,6 +104,22 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       intervalMinutes: _intervalMinutes,
       count: _count,
     );
+  }
+
+  /// Scan needs the camera: ask the first time it is picked (never at
+  /// install). Refused → keep the previous type so the group can still be
+  /// stopped, and show how to turn the camera on.
+  Future<void> _setWakeProofType(WakeProofType type) async {
+    if (type == WakeProofType.qr) {
+      final status = await ref.read(permissionsGateProvider).requestCamera();
+      if (!mounted) return;
+      if (status != PermissionStatus.granted) {
+        setState(() => _cameraRefused = true);
+        return;
+      }
+    }
+    setState(() => _cameraRefused = false);
+    _notifier.setWakeProofType(type);
   }
 
   Future<void> _pickStartTime() async {
@@ -610,8 +632,20 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
             ],
             labels: const ['Math', 'Shake', 'Scan'],
             selected: draft.wakeProofType ?? WakeProofType.math,
-            onChanged: _notifier.setWakeProofType,
+            onChanged: _setWakeProofType,
           ),
+          if (_cameraRefused)
+            GestureDetector(
+              onTap: () => _setWakeProofType(WakeProofType.qr),
+              behavior: HitTestBehavior.opaque,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  'Scan needs the camera. Allow camera ›',
+                  style: tok.captionStyle(color: tok.label),
+                ),
+              ),
+            ),
         ],
 
         const SizedBox(height: 4),

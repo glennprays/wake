@@ -24,6 +24,7 @@
 ///
 /// **Checking fidelity:**
 ///   flutter test test/ui/ringing_challenges_golden_test.dart
+@Tags(['golden'])
 library;
 
 import 'dart:math';
@@ -124,7 +125,10 @@ Widget _wrap({
         data: MediaQuery.of(ctx).copyWith(disableAnimations: true),
         child: child!,
       ),
-      home: RingingScreen(mathChallengeRandom: mathRandom),
+      home: RingingScreen(
+        mathChallengeRandom: mathRandom,
+        simulateChallenges: true,
+      ),
     ),
   );
 }

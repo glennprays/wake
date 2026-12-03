@@ -13,10 +13,10 @@
 /// `scanCode` field will allow per-group code matching once that field lands.
 ///
 /// ## Simulate tap
-/// Tapping anywhere inside the viewfinder area (identified by
+/// With [simulate] on (tests only), tapping the viewfinder (identified by
 /// [Key]`('scan_viewfinder')`) triggers the success path directly — shows the
-/// "✓ verified" overlay for 650 ms then calls [onStop]. This is the test and
-/// demo path on a host machine without a camera.
+/// "✓ verified" overlay for 650 ms then calls [onStop]. It is never on in the
+/// app, debug builds included: a tap must not stand in for a scan on a phone.
 ///
 /// ## Reduced motion
 /// Under [MediaQueryData.disableAnimations] the scanline is rendered static
@@ -25,7 +25,6 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -45,6 +44,7 @@ class ScanChallengeArea extends StatefulWidget {
     required this.session,
     required this.onStop,
     required this.onSnooze,
+    this.simulate = false,
   });
 
   final RingingSession session;
@@ -54,6 +54,9 @@ class ScanChallengeArea extends StatefulWidget {
 
   /// Called when SNOOZE N is tapped.
   final VoidCallback onSnooze;
+
+  /// Tests only: tapping the viewfinder counts as a scan.
+  final bool simulate;
 
   @override
   State<ScanChallengeArea> createState() => _ScanChallengeAreaState();
@@ -162,11 +165,11 @@ class _ScanChallengeAreaState extends State<ScanChallengeArea>
           style: tok.sectionHeader(size: 11, color: tok.onDawnEyebrow),
         ),
         const SizedBox(height: 16),
-        // ── Viewfinder — tap simulates a scan in debug builds only ────────
+        // ── Viewfinder — tap simulates a scan only when [simulate] is on ──
         Center(
           child: GestureDetector(
             key: const Key('scan_viewfinder'),
-            onTap: kDebugMode ? _triggerSuccess : null,
+            onTap: widget.simulate ? _triggerSuccess : null,
             behavior: HitTestBehavior.opaque,
             child: _Viewfinder(
               size: 184,
@@ -192,8 +195,8 @@ class _ScanChallengeAreaState extends State<ScanChallengeArea>
               ),
             ),
           ),
-        // ── Simulate hint (debug builds only) ─────────────────────────────
-        if (kDebugMode)
+        // ── Simulate hint (tests only) ────────────────────────────────────
+        if (widget.simulate)
           Text(
             'tap viewfinder to simulate',
             textAlign: TextAlign.center,
