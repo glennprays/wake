@@ -22,6 +22,7 @@ class NextAlarmIndicator extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(minuteTickProvider);
     final nextAlarm = ref.watch(nextAlarmProvider);
     // Use the same injected clock the provider used to compute fireAtUtc, so
     // the countdown is consistent (and deterministic under test/goldens) rather

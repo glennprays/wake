@@ -2,11 +2,13 @@
 ///
 /// Layout (top → bottom, per DESIGN_BRIEF §5):
 ///   • Status-bar safe area
-///   • Header row: WAKE wordmark (Clash 700, .16 em) + `+` add button
+///   • Header row: WAKE wordmark (Clash 700, .16 em) + `⋯` (export/import) +
+///     `+` add button
 ///   • NextAlarmIndicator
 ///   • CadenceLadder (or empty-state invitation when no groups exist)
 ///   • Full-bleed 1 px border08 divider
-///   • Group list rows (title · schedule summary · ARMED/OFF toggle)
+///   • Group list rows (title · schedule summary · ARMED/OFF toggle); long-press
+///     opens Test now / Skip next / Delete
 ///   • Home indicator (OS-level) safe area
 ///
 /// Design laws enforced here:
@@ -15,15 +17,22 @@
 ///   Voice: sentence case, no exclamation marks, action names only.
 library;
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timezone/timezone.dart' as tz;
+import 'package:wake/data/config_io.dart';
 import 'package:wake/models/alarm_models.dart';
+import 'package:wake/services/scheduling_planner.dart';
 import 'package:wake/state/clock_provider.dart';
+import 'package:wake/state/config_transfer_provider.dart';
 import 'package:wake/state/group_list_provider.dart';
 import 'package:wake/state/next_alarm_provider.dart';
 import 'package:wake/theme/tokens.dart' as tok;
 import 'package:wake/ui/editor/editor_screen.dart';
+import 'package:wake/ui/widgets/action_error.dart';
+import 'package:wake/ui/widgets/action_sheet.dart';
 import 'package:wake/ui/widgets/cadence_ladder.dart';
 import 'package:wake/ui/widgets/next_alarm_indicator.dart';
 import 'package:wake/ui/widgets/wake_toggle.dart';
@@ -70,33 +79,18 @@ class _HomeBody extends ConsumerWidget {
       ladderGroup = armedGroups.firstOrNull;
     }
 
-    // Sort the ladder group's alarms by timeMinutes ascending, then rotate
-    // so the "next" alarm (the one closest after now) is at index 0.
+    // The ladder is the ladder group's real plan in fire order (skips,
+    // disabled alarms and recurrence applied), using the injected clock + zone
+    // (same as nextAlarmProvider) so it is deterministic under tests/goldens.
+    ref.watch(minuteTickProvider);
     final List<Alarm> ladderAlarms;
-    if (ladderGroup != null && ladderGroup.alarms.isNotEmpty) {
-      final sorted = List<Alarm>.from(ladderGroup.alarms)
-        ..sort((a, b) => a.timeMinutes.compareTo(b.timeMinutes));
-
-      // Find the index of the alarm that fires at or after wall-clock "now",
-      // using the injected clock + zone (same as nextAlarmProvider) so the
-      // rotation is deterministic under tests/goldens rather than real-time.
-      final tzNow = tz.TZDateTime.from(
-        ref.watch(clockProvider)(),
-        ref.watch(timezoneLocationProvider)(),
-      );
-      final nowMinutes = tzNow.hour * 60 + tzNow.minute;
-      int heroIndex = 0;
-      for (var i = 0; i < sorted.length; i++) {
-        if (sorted[i].timeMinutes >= nowMinutes) {
-          heroIndex = i;
-          break;
-        }
-      }
-      // Rotate so the hero is at index 0.
-      ladderAlarms = [
-        ...sorted.sublist(heroIndex),
-        ...sorted.sublist(0, heroIndex),
-      ];
+    if (ladderGroup != null) {
+      final location = ref.watch(timezoneLocationProvider)();
+      final tzNow = tz.TZDateTime.from(ref.watch(clockProvider)(), location);
+      final plan = planGroup(ladderGroup, location: location, now: tzNow)
+        ..sort((a, b) => a.fireAtUtc.compareTo(b.fireAtUtc));
+      final byId = {for (final a in ladderGroup.alarms) a.id: a};
+      ladderAlarms = [for (final s in plan) ?byId[s.alarmId]];
     } else {
       ladderAlarms = [];
     }
@@ -115,7 +109,7 @@ class _HomeBody extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // ── Header row ──────────────────────────────────────────
-                _HeaderRow(),
+                _HeaderRow(groups: groups),
 
                 const SizedBox(height: 20),
 
@@ -168,9 +162,13 @@ class _HomeBody extends ConsumerWidget {
 
 // ─── Header row ───────────────────────────────────────────────────────────────
 
-class _HeaderRow extends StatelessWidget {
+class _HeaderRow extends ConsumerWidget {
+  const _HeaderRow({required this.groups});
+
+  final List<AlarmGroup> groups;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -179,28 +177,87 @@ class _HeaderRow extends StatelessWidget {
 
         const Spacer(),
 
+        // ⋯ export / import
+        _HeaderButton(
+          glyph: '⋯',
+          onTap: () => showActionSheet(
+            context,
+            title: 'Sequences',
+            actions: [
+              (label: 'Export sequences', onTap: () => _export(context, ref)),
+              (label: 'Import sequences', onTap: () => _import(context, ref)),
+            ],
+          ),
+        ),
+
         // + add button
-        GestureDetector(
-          onTap: () => _openEditor(context, null),
-          behavior: HitTestBehavior.opaque,
-          child: const SizedBox(
-            width: 44,
-            height: 44,
-            child: Center(
-              child: Text(
-                '+',
-                style: TextStyle(
-                  fontFamily: 'GeneralSans',
-                  fontWeight: FontWeight.w400,
-                  fontSize: 28,
-                  color: tok.text,
-                  height: 1.0,
-                ),
-              ),
+        _HeaderButton(glyph: '+', onTap: () => _openEditor(context, null)),
+      ],
+    );
+  }
+
+  Future<void> _export(BuildContext context, WidgetRef ref) async {
+    final bytes = utf8.encode(exportConfig(groups));
+    final saved = await ref.read(saveConfigFileProvider)(
+      'wake-config.json',
+      bytes,
+    );
+    if (saved && context.mounted) {
+      showWakeSnack(context, 'Exported ${_sequences(groups.length)}');
+    }
+  }
+
+  Future<void> _import(BuildContext context, WidgetRef ref) async {
+    final text = await ref.read(pickConfigFileProvider)();
+    if (text == null) return;
+    try {
+      final n = await ref
+          .read(groupListProvider.notifier)
+          .importGroups(importConfig(text));
+      if (context.mounted) {
+        showWakeSnack(
+          context,
+          'Imported ${_sequences(n)}. Arm them when ready.',
+        );
+      }
+    } on ConfigImportException {
+      if (context.mounted) {
+        showWakeSnack(context, "Can't import that file. Pick a Wake export.");
+      }
+    }
+  }
+
+  static String _sequences(int n) => n == 1 ? '1 sequence' : '$n sequences';
+}
+
+/// A 44×44 header glyph button.
+class _HeaderButton extends StatelessWidget {
+  const _HeaderButton({required this.glyph, required this.onTap});
+
+  final String glyph;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: SizedBox(
+        width: 44,
+        height: 44,
+        child: Center(
+          child: Text(
+            glyph,
+            style: const TextStyle(
+              fontFamily: 'GeneralSans',
+              fontWeight: FontWeight.w400,
+              fontSize: 28,
+              color: tok.text,
+              height: 1.0,
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -218,6 +275,7 @@ class _GroupRow extends ConsumerWidget {
 
     return GestureDetector(
       onTap: () => _openEditor(context, group.id),
+      onLongPress: () => _showActions(context, ref),
       behavior: HitTestBehavior.opaque,
       child: Padding(
         padding: const EdgeInsets.symmetric(
@@ -248,9 +306,7 @@ class _GroupRow extends ConsumerWidget {
                       .read(groupListProvider.notifier)
                       .setArmed(group, armed);
                 } on Exception catch (e) {
-                  if (context.mounted) {
-                    _showError(context, e.toString());
-                  }
+                  if (context.mounted) showArmError(context, ref, e);
                 }
               },
             ),
@@ -260,12 +316,75 @@ class _GroupRow extends ConsumerWidget {
     );
   }
 
+  void _showActions(BuildContext context, WidgetRef ref) {
+    final groups = ref.read(groupListProvider.notifier);
+    Future<void> guarded(Future<void> Function() action) async {
+      try {
+        await action();
+      } on Exception catch (e) {
+        if (context.mounted) showArmError(context, ref, e);
+      }
+    }
+
+    showActionSheet(
+      context,
+      title: group.name,
+      actions: [
+        (label: 'Test now', onTap: () => guarded(() => groups.testGroup(group))),
+        if (group.enabled && group.repeatDays.isNotEmpty)
+          group.skipDate == null
+              ? (
+                  label: 'Skip next',
+                  onTap: () => guarded(() => groups.skipNext(group.id)),
+                )
+              : (
+                  label: 'Undo skip',
+                  onTap: () => guarded(() => groups.clearSkip(group.id)),
+                ),
+        (label: 'Delete', onTap: () => _confirmDelete(context, ref)),
+      ],
+    );
+  }
+
+  Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: tok.surface,
+        title: Text('Delete ${group.name}?', style: tok.titleStyle()),
+        content: Text(
+          'Its alarms are cancelled.',
+          style: tok.bodyStyle(size: 15),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('Cancel',
+                style: tok.buttonStyle(size: 13, color: tok.label)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text('Delete', style: tok.buttonStyle(size: 13)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await ref.read(groupListProvider.notifier).deleteGroup(group.id);
+    }
+  }
+
   String _buildSubtitle(AlarmGroup group) {
     final dayPart = _formatDays(group.repeatDays);
     final count = group.alarms.length;
     final nounPart = count == 1 ? '1 alarm' : '$count alarms';
-    if (dayPart.isEmpty) return nounPart;
-    return '$dayPart · $nounPart';
+    final base = dayPart.isEmpty ? nounPart : '$dayPart · $nounPart';
+    final skip = group.skipDate;
+    if (skip == null) return base;
+    // skipDate is a calendar date stored as UTC midnight: read its weekday in
+    // UTC.
+    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    return '$base · skips ${names[skip.toUtc().weekday - 1]}';
   }
 
   String _formatDays(Set<Weekday> days) {
@@ -406,18 +525,6 @@ void _openEditor(BuildContext context, String? groupId) {
   Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => EditorScreen(groupId: groupId),
-    ),
-  );
-}
-
-// ─── Error display ────────────────────────────────────────────────────────────
-
-void _showError(BuildContext context, String message) {
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text(message, style: tok.bodyStyle(color: tok.text)),
-      backgroundColor: tok.surface,
-      behavior: SnackBarBehavior.floating,
     ),
   );
 }

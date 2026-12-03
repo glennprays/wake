@@ -18,7 +18,9 @@
 /// keeping the layout intact.
 library;
 
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,16 +28,24 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:wake/data/alarm_repository.dart';
+import 'package:wake/data/config_io.dart';
 import 'package:wake/models/alarm_models.dart';
+import 'package:wake/services/exact_alarm_permission.dart';
+import 'package:wake/services/permissions_gate.dart';
 import 'package:wake/services/fake_alarm_scheduler.dart';
 import 'package:wake/state/alarm_repository_provider.dart';
 import 'package:wake/state/alarm_scheduler_provider.dart';
 import 'package:wake/state/clock_provider.dart';
+import 'package:wake/state/config_transfer_provider.dart';
+import 'package:wake/state/permissions_controller.dart';
 import 'package:wake/state/next_alarm_provider.dart';
 import 'package:wake/theme/app_theme.dart';
 import 'package:wake/theme/tokens.dart' as tok;
 import 'package:wake/ui/home/home_screen.dart';
 import 'package:wake/ui/widgets/wake_toggle.dart';
+
+import '../support/fake_permission_gate.dart';
+import '../support/in_memory_alarm_repository.dart';
 
 // ─── Repo helper ──────────────────────────────────────────────────────────────
 
@@ -456,6 +466,151 @@ void main() {
       await tester.pump();
 
       expect(find.text('ARMED'), findsOneWidget);
+    });
+  });
+
+  // ── 6. Row actions, arm errors, export / import ─────────────────────────────
+
+  group('actions', () {
+    late InMemoryAlarmRepository repo;
+    late FakeAlarmScheduler scheduler;
+    late FakePermissionGate gate;
+    Uint8List? savedBytes;
+    String? pickedText;
+
+    setUp(() async {
+      repo = InMemoryAlarmRepository();
+      scheduler = FakeAlarmScheduler();
+      gate = FakePermissionGate();
+      savedBytes = null;
+      pickedText = null;
+      await repo.upsert(_weekdayGroup());
+    });
+
+    Widget app() => ProviderScope(
+          overrides: [
+            alarmRepositoryProvider.overrideWith((ref) async => repo),
+            alarmSchedulerProvider.overrideWith((ref) => scheduler),
+            permissionsGateProvider.overrideWith((ref) => gate),
+            clockProvider.overrideWith(
+              (ref) => () => DateTime.utc(2026, 1, 15, 5, 0),
+            ),
+            timezoneLocationProvider.overrideWith(
+              (ref) => () => tz.getLocation('Etc/UTC'),
+            ),
+            saveConfigFileProvider.overrideWith(
+              (ref) => (name, bytes) async {
+                savedBytes = bytes;
+                return true;
+              },
+            ),
+            pickConfigFileProvider.overrideWith(
+              (ref) => () async => pickedText,
+            ),
+          ],
+          child: MaterialApp(
+            theme: buildWakeTheme(),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: child!,
+            ),
+            home: const HomeScreen(),
+          ),
+        );
+
+    Future<void> openSheet(WidgetTester tester) async {
+      await tester.longPress(find.text('Morning'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Test now rings the group', (tester) async {
+      await tester.pumpWidget(app());
+      await _pumpAndLoad(tester);
+      await openSheet(tester);
+      await tester.tap(find.text('Test now'));
+      await tester.pumpAndSettle();
+
+      expect(scheduler.testCalls, hasLength(1));
+    });
+
+    testWidgets('Skip next shows the skipped day; Undo skip clears it',
+        (tester) async {
+      await tester.pumpWidget(app());
+      await _pumpAndLoad(tester);
+      await openSheet(tester);
+      await tester.tap(find.text('Skip next'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('skips Thu'), findsOneWidget);
+
+      await openSheet(tester);
+      await tester.tap(find.text('Undo skip'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('skips'), findsNothing);
+    });
+
+    testWidgets('Delete asks, then removes the row and disarms',
+        (tester) async {
+      await tester.pumpWidget(app());
+      await _pumpAndLoad(tester);
+      await openSheet(tester);
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      expect(find.text('Delete Morning?'), findsOneWidget);
+
+      await tester.tap(find.text('Delete').last);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Morning'), findsNothing);
+      expect(scheduler.disarmCalls, hasLength(1));
+    });
+
+    testWidgets('exact-alarm refusal points at the setting', (tester) async {
+      await repo.upsert(_weekdayGroup(enabled: false));
+      scheduler.armError = const ExactAlarmPermissionException();
+      await tester.pumpWidget(app());
+      await _pumpAndLoad(tester);
+
+      await tester.tap(find.byType(WakeToggle));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(const ExactAlarmPermissionException().message),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Turn it on'));
+      await tester.pumpAndSettle();
+      expect(gate.exactAlarmStatus_, PermissionStatus.granted);
+    });
+
+    testWidgets('Export writes every stored sequence', (tester) async {
+      await tester.pumpWidget(app());
+      await _pumpAndLoad(tester);
+      await tester.tap(find.text('⋯'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Export sequences'));
+      await tester.pumpAndSettle();
+
+      final exported = importConfig(utf8.decode(savedBytes!));
+      expect(exported.map((g) => g.toJson()),
+          repo.getAll().map((g) => g.toJson()));
+      expect(find.text('Exported 1 sequence'), findsOneWidget);
+    });
+
+    testWidgets('Import of a non-Wake file says how to fix it',
+        (tester) async {
+      pickedText = 'nope';
+      await tester.pumpWidget(app());
+      await _pumpAndLoad(tester);
+      await tester.tap(find.text('⋯'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Import sequences'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text("Can't import that file. Pick a Wake export."),
+        findsOneWidget,
+      );
     });
   });
 }

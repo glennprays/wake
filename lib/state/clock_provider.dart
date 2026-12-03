@@ -21,6 +21,8 @@
 /// ```
 library;
 
+import 'dart:async';
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:timezone/timezone.dart' as tz;
 
@@ -44,3 +46,15 @@ WakeClock clock(Ref ref) => DateTime.now;
 @riverpod
 tz.Location Function() timezoneLocation(Ref ref) =>
     () => tz.local;
+
+/// Ticks every 15 s so time-derived UI (the Home countdown) stays current.
+/// Watch it next to [clockProvider]; the value itself is meaningless.
+@riverpod
+class MinuteTick extends _$MinuteTick {
+  @override
+  int build() {
+    final timer = Timer.periodic(const Duration(seconds: 15), (_) => state++);
+    ref.onDispose(timer.cancel);
+    return 0;
+  }
+}

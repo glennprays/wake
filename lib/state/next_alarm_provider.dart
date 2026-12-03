@@ -66,6 +66,7 @@ NextAlarm? nextAlarm(Ref ref) {
   };
   if (groups == null) return null;
 
+  ref.watch(minuteTickProvider);
   final getNow = ref.watch(clockProvider);
   final getLocation = ref.watch(timezoneLocationProvider);
 

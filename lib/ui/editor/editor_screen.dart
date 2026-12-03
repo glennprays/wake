@@ -24,6 +24,7 @@ import 'package:wake/services/sound_catalog.dart';
 import 'package:wake/state/editor_controller.dart';
 import 'package:wake/theme/tokens.dart' as tok;
 import 'package:wake/ui/editor/sound_picker_screen.dart';
+import 'package:wake/ui/widgets/action_error.dart';
 import 'package:wake/ui/widgets/day_picker.dart';
 import 'package:wake/ui/widgets/generator_field.dart';
 import 'package:wake/ui/widgets/section_label.dart';
@@ -75,7 +76,13 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   // ─── Actions ───────────────────────────────────────────────────────────────
 
   Future<void> _handleSave() async {
-    await _notifier.save();
+    try {
+      await _notifier.save();
+    } on Exception catch (e) {
+      // The edit of an armed group was not persisted: stay on the editor.
+      if (mounted) showArmError(context, ref, e);
+      return;
+    }
     // Use canPop so that in tests (single-route stack) the pop is skipped
     // and SystemNavigator.pop is never triggered, keeping the fake-async pump
     // loop from stalling.
