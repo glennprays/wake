@@ -13,6 +13,7 @@
 /// [PermissionHandlerGate] is the sole platform-touching implementation.
 library;
 
+import 'package:auto_start_flutter/auto_start_flutter.dart' as autostart;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:wake/services/exact_alarm_permission.dart';
 
@@ -48,6 +49,12 @@ abstract interface class PermissionGate {
   /// Play-compliant: navigates to a settings page rather than triggering the
   /// automatic REQUEST_IGNORE_BATTERY_OPTIMIZATIONS dialog.
   Future<void> openBatteryOptimizationSettings();
+
+  /// Whether this device has an OEM autostart manager (Xiaomi, Oppo, …).
+  Future<bool> autoStartAvailable();
+
+  /// Opens the OEM autostart manager.
+  Future<void> openAutoStartSettings();
 }
 
 /// `permission_handler`-backed [PermissionGate].
@@ -96,5 +103,24 @@ class PermissionHandlerGate implements PermissionGate {
     // exemption. This is Play-compliant; the auto-prompt dialog
     // (REQUEST_IGNORE_BATTERY_OPTIMIZATIONS) is deliberately not used here.
     await openAppSettings();
+  }
+
+  @override
+  Future<bool> autoStartAvailable() async {
+    try {
+      return await autostart.isAutoStartAvailable ?? false;
+    } catch (_) {
+      // Unsupported OEM or plugin failure: no autostart route to offer.
+      return false;
+    }
+  }
+
+  @override
+  Future<void> openAutoStartSettings() async {
+    try {
+      await autostart.getAutoStartPermission();
+    } catch (_) {
+      // The OEM screen could not be opened; the note above still applies.
+    }
   }
 }

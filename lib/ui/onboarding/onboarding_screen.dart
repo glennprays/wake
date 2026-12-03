@@ -87,6 +87,18 @@ class OnboardingScreen extends ConsumerWidget {
                       'dontkillmyapp.com for your device.',
                       style: tok.captionStyle(),
                     ),
+                    if (stateAsync.value?.autoStartAvailable ?? false)
+                      GestureDetector(
+                        onTap: controller.openAutoStartSettings,
+                        behavior: HitTestBehavior.opaque,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Text(
+                            'Open autostart settings ›',
+                            style: tok.bodyStyle(size: 14, color: tok.label),
+                          ),
+                        ),
+                      ),
                     const SizedBox(height: 32),
                   ],
                 ),

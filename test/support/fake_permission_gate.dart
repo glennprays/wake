@@ -50,4 +50,18 @@ class FakePermissionGate implements PermissionGate {
   Future<void> openBatteryOptimizationSettings() async {
     batteryOptimizationStatus_ = PermissionStatus.granted;
   }
+
+  /// Whether the fake device reports an OEM autostart manager.
+  bool autoStartAvailable_ = false;
+
+  /// How many times [openAutoStartSettings] was called.
+  int openAutoStartCalls = 0;
+
+  @override
+  Future<bool> autoStartAvailable() async => autoStartAvailable_;
+
+  @override
+  Future<void> openAutoStartSettings() async {
+    openAutoStartCalls++;
+  }
 }

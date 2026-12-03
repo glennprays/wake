@@ -128,6 +128,28 @@ void main() {
       // The note mentions at least one of the aggressive-killer OEM brands.
       expect(find.textContaining('Xiaomi'), findsOneWidget);
     });
+
+    testWidgets('autostart action is hidden without an OEM manager',
+        (tester) async {
+      await tester.pumpWidget(_wrap(const OnboardingScreen()));
+      await _pumpAndLoad(tester);
+
+      expect(find.text('Open autostart settings ›'), findsNothing);
+    });
+
+    testWidgets('autostart action opens the OEM manager when available',
+        (tester) async {
+      final gate = FakePermissionGate()..autoStartAvailable_ = true;
+      await tester.pumpWidget(_wrap(const OnboardingScreen(), gate: gate));
+      await _pumpAndLoad(tester);
+
+      final action = find.text('Open autostart settings ›');
+      await tester.ensureVisible(action);
+      await tester.tap(action);
+      await _pumpAndLoad(tester);
+
+      expect(gate.openAutoStartCalls, 1);
+    });
   });
 
   // ── 2. Tapping Allow flips row to Granted ✓ ────────────────────────────────

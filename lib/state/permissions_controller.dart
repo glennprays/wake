@@ -20,11 +20,15 @@ class PermissionsState {
     required this.notifications,
     required this.exactAlarm,
     required this.batteryOptimization,
+    this.autoStartAvailable = false,
   });
 
   final PermissionStatus notifications;
   final PermissionStatus exactAlarm;
   final PermissionStatus batteryOptimization;
+
+  /// The device has an OEM autostart manager worth pointing at.
+  final bool autoStartAvailable;
 
   /// True when the two essential permissions (notifications + exact alarms)
   /// are both granted.
@@ -39,11 +43,13 @@ class PermissionsState {
     PermissionStatus? notifications,
     PermissionStatus? exactAlarm,
     PermissionStatus? batteryOptimization,
+    bool? autoStartAvailable,
   }) =>
       PermissionsState(
         notifications: notifications ?? this.notifications,
         exactAlarm: exactAlarm ?? this.exactAlarm,
         batteryOptimization: batteryOptimization ?? this.batteryOptimization,
+        autoStartAvailable: autoStartAvailable ?? this.autoStartAvailable,
       );
 }
 
@@ -73,15 +79,17 @@ class PermissionsController extends _$PermissionsController {
   @override
   Future<PermissionsState> build() async {
     final gate = ref.read(permissionsGateProvider);
-    final results = await Future.wait([
+    final (notifications, exactAlarm, battery, autoStart) = await (
       gate.notificationStatus(),
       gate.exactAlarmStatus(),
       gate.batteryOptimizationStatus(),
-    ]);
+      gate.autoStartAvailable(),
+    ).wait;
     return PermissionsState(
-      notifications: results[0],
-      exactAlarm: results[1],
-      batteryOptimization: results[2],
+      notifications: notifications,
+      exactAlarm: exactAlarm,
+      batteryOptimization: battery,
+      autoStartAvailable: autoStart,
     );
   }
 
@@ -98,6 +106,11 @@ class PermissionsController extends _$PermissionsController {
     ref.invalidateSelf();
     await future;
   }
+
+  /// Opens the OEM autostart manager. Nothing to re-read: Android exposes no
+  /// status for it.
+  Future<void> openAutoStartSettings() =>
+      ref.read(permissionsGateProvider).openAutoStartSettings();
 
   /// Routes to the battery-optimization settings page (Play-compliant).
   Future<void> openBatteryOptimizationSettings() async {
