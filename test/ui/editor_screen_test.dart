@@ -31,11 +31,14 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:timezone/data/latest.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
 import 'package:wake/data/alarm_repository.dart';
 import 'package:wake/models/alarm_models.dart';
 import 'package:wake/services/fake_alarm_scheduler.dart';
 import 'package:wake/state/alarm_repository_provider.dart';
 import 'package:wake/state/alarm_scheduler_provider.dart';
+import 'package:wake/state/clock_provider.dart';
 import 'package:wake/theme/app_theme.dart';
 import 'package:wake/ui/editor/editor_screen.dart';
 import 'package:wake/ui/widgets/day_picker.dart';
@@ -112,6 +115,10 @@ Widget _wrap({required AlarmRepository repo, String? groupId}) {
     overrides: [
       alarmRepositoryProvider.overrideWith((ref) async => repo),
       alarmSchedulerProvider.overrideWith((ref) => FakeAlarmScheduler()),
+      // Saving an existing group reconciles, which reads the zone.
+      timezoneLocationProvider.overrideWith(
+        (ref) => () => tz.getLocation('Etc/UTC'),
+      ),
     ],
     child: MaterialApp(
       theme: buildWakeTheme(),
@@ -194,6 +201,8 @@ void _useWideViewport(WidgetTester tester) {
 // ─── Tests ────────────────────────────────────────────────────────────────────
 
 void main() {
+  setUpAll(tzdata.initializeTimeZones);
+
   // ── 1. Loading a 5-alarm group renders all five rows ──────────────────────
 
   testWidgets('loading a 5-alarm group renders all five rows', (tester) async {

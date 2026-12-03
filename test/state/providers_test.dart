@@ -11,13 +11,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:wake/data/alarm_repository.dart';
+import 'package:wake/data/config_io.dart';
 import 'package:wake/models/alarm_models.dart';
+import 'package:wake/services/exact_alarm_permission.dart';
 import 'package:wake/services/fake_alarm_scheduler.dart';
 import 'package:wake/state/alarm_repository_provider.dart';
 import 'package:wake/state/alarm_scheduler_provider.dart';
 import 'package:wake/state/clock_provider.dart';
 import 'package:wake/state/group_list_provider.dart';
 import 'package:wake/state/next_alarm_provider.dart';
+
+import '../support/in_memory_alarm_repository.dart';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -593,6 +597,174 @@ void main() {
         groupId: 'g1',
       );
       expect(a, isNot(b));
+    });
+  });
+
+  // ─── GroupList lifecycle ──────────────────────────────────────────────────
+
+  group('lifecycle', () {
+    // Thursday 2026-01-15, 05:00 UTC; zone Etc/UTC.
+    late tz.Location utc;
+    setUp(() => utc = tz.getLocation('Etc/UTC'));
+
+    AlarmGroup weekday({
+      String id = 'g1',
+      bool enabled = true,
+      Set<Weekday> repeatDays = const {
+        Weekday.monday,
+        Weekday.tuesday,
+        Weekday.wednesday,
+        Weekday.thursday,
+        Weekday.friday,
+      },
+      DateTime? skipDate,
+    }) {
+      final t = DateTime.utc(2026, 1, 1);
+      return AlarmGroup(
+        id: id,
+        name: 'Weekday wake',
+        enabled: enabled,
+        repeatDays: repeatDays,
+        skipDate: skipDate,
+        alarms: const [
+          Alarm(id: 'a1', osAlarmId: 1, timeMinutes: 360, order: 0),
+          Alarm(id: 'a2', osAlarmId: 2, timeMinutes: 367, order: 1),
+          Alarm(id: 'a3', osAlarmId: 3, timeMinutes: 373, order: 2),
+        ],
+        createdAt: t,
+        updatedAt: t,
+      );
+    }
+
+    ({ProviderContainer c, InMemoryAlarmRepository repo, FakeAlarmScheduler s})
+        rig({DateTime? now}) {
+      final repo = InMemoryAlarmRepository();
+      final scheduler = FakeAlarmScheduler();
+      final c = ProviderContainer(
+        overrides: [
+          alarmRepositoryProvider.overrideWith((ref) async => repo),
+          alarmSchedulerProvider.overrideWith((ref) => scheduler),
+          clockProvider.overrideWith(
+            (ref) => () => now ?? DateTime.utc(2026, 1, 15, 5, 0),
+          ),
+          timezoneLocationProvider.overrideWith((ref) => () => utc),
+        ],
+      );
+      addTearDown(c.dispose);
+      return (c: c, repo: repo, s: scheduler);
+    }
+
+    test('updateGroup on an armed group re-arms, then reconciles', () async {
+      final r = rig();
+      await r.repo.upsert(weekday());
+      await r.c.read(groupListProvider.notifier).updateGroup(weekday());
+      expect(r.s.armCalls, hasLength(1));
+      expect(r.s.reconcileCalls, hasLength(1));
+    });
+
+    test('updateGroup persists nothing when arming fails', () async {
+      final r = rig();
+      await r.repo.upsert(weekday());
+      r.s.armError = const ExactAlarmPermissionException();
+      final edited = weekday().copyWith(name: 'Renamed');
+      await expectLater(
+        r.c.read(groupListProvider.notifier).updateGroup(edited),
+        throwsA(isA<ExactAlarmPermissionException>()),
+      );
+      expect(r.repo.getById('g1')!.name, 'Weekday wake');
+    });
+
+    test('deleteGroup disarms and removes', () async {
+      final r = rig();
+      await r.repo.upsert(weekday());
+      await r.c.read(groupListProvider.notifier).deleteGroup('g1');
+      expect(r.s.disarmCalls, hasLength(1));
+      expect(r.repo.getAll(), isEmpty);
+    });
+
+    test('skipNext skips today; clearSkip restores it', () async {
+      final r = rig();
+      await r.repo.upsert(weekday());
+      final notifier = r.c.read(groupListProvider.notifier);
+
+      await notifier.skipNext('g1');
+      expect(r.repo.getById('g1')!.skipDate, DateTime.utc(2026, 1, 15));
+      await r.c.read(groupListProvider.future);
+      expect(r.c.read(nextAlarmProvider)!.fireAtUtc,
+          DateTime.utc(2026, 1, 16, 6, 0));
+
+      await notifier.clearSkip('g1');
+      await r.c.read(groupListProvider.future);
+      expect(r.c.read(nextAlarmProvider)!.fireAtUtc,
+          DateTime.utc(2026, 1, 15, 6, 0));
+    });
+
+    test("stopRemaining on a repeating group skips the rest of today",
+        () async {
+      final r = rig(now: DateTime.utc(2026, 1, 15, 6, 7));
+      await r.repo.upsert(weekday());
+      await r.c.read(groupListProvider.notifier).stopRemaining(weekday());
+      expect(r.s.stopAllRemainingCalls, hasLength(1));
+      final stored = r.repo.getById('g1')!;
+      expect(stored.skipDate, DateTime.utc(2026, 1, 15));
+      expect(stored.enabled, isTrue);
+    });
+
+    test('stopRemaining on a one-shot group disarms it', () async {
+      final r = rig(now: DateTime.utc(2026, 1, 15, 6, 7));
+      final oneShot = weekday(repeatDays: const {});
+      await r.repo.upsert(oneShot);
+      await r.c.read(groupListProvider.notifier).stopRemaining(oneShot);
+      expect(r.repo.getById('g1')!.enabled, isFalse);
+    });
+
+    test('reconcile clears a past skip and disarms consumed one-shots',
+        () async {
+      final r = rig();
+      await r.repo.upsert(weekday(skipDate: DateTime.utc(2026, 1, 14)));
+      await r.repo.upsert(weekday(id: 'g2', repeatDays: const {}));
+      r.s.consumedToReturn = {'g2'};
+
+      await r.c.read(groupListProvider.notifier).reconcile();
+
+      expect(r.repo.getById('g1')!.skipDate, isNull);
+      expect(r.repo.getById('g2')!.enabled, isFalse);
+    });
+
+    test('importGroups adds new, disarmed copies with fresh ids', () async {
+      final r = rig();
+      final g1 = weekday();
+      await r.repo.upsert(g1);
+      // Push the counter past g1's ids, as allocation would have.
+      for (var i = 0; i < 3; i++) {
+        r.repo.allocateOsAlarmId();
+      }
+
+      final n = await r.c
+          .read(groupListProvider.notifier)
+          .importGroups(importConfig(exportConfig([g1])));
+
+      expect(n, 1);
+      final all = r.repo.getAll();
+      expect(all, hasLength(2));
+      final added = all.singleWhere((g) => g.id != 'g1');
+      expect(added.enabled, isFalse);
+      final g1Ids = g1.alarms.map((a) => a.osAlarmId).toSet();
+      expect(added.alarms.map((a) => a.osAlarmId).toSet().intersection(g1Ids),
+          isEmpty);
+    });
+
+    test('mutations are serialized: reconcile never sees a half-armed group',
+        () async {
+      final r = rig();
+      final g = weekday(enabled: false);
+      await r.repo.upsert(g);
+      final notifier = r.c.read(groupListProvider.notifier);
+
+      await Future.wait([notifier.setArmed(g, true), notifier.reconcile()]);
+
+      final last = r.s.reconcileCalls.last.singleWhere((x) => x.id == 'g1');
+      expect(last.enabled, isTrue);
     });
   });
 }

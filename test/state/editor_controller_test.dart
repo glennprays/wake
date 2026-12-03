@@ -16,6 +16,9 @@ import 'package:wake/state/alarm_repository_provider.dart';
 import 'package:wake/state/alarm_scheduler_provider.dart';
 import 'package:wake/state/editor_controller.dart';
 import 'package:wake/state/group_list_provider.dart';
+import 'package:timezone/data/latest.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
+import 'package:wake/state/clock_provider.dart';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -48,6 +51,10 @@ ProviderContainer _makeContainer({
     overrides: [
       alarmRepositoryProvider.overrideWith((ref) async => repo),
       alarmSchedulerProvider.overrideWith((ref) => scheduler),
+      // Saving an existing group reconciles, which reads the zone.
+      timezoneLocationProvider.overrideWith(
+        (ref) => () => tz.getLocation('Etc/UTC'),
+      ),
     ],
   );
   addTearDown(container.dispose);
@@ -98,6 +105,7 @@ Future<AlarmGroup> _persistGroup(
 void main() {
   setUpAll(() {
     TestWidgetsFlutterBinding.ensureInitialized();
+    tzdata.initializeTimeZones();
   });
 
   // ─── New group defaults ───────────────────────────────────────────────────

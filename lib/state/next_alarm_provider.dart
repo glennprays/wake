@@ -52,18 +52,6 @@ class NextAlarm {
       'NextAlarm(fireAtUtc: $fireAtUtc, groupId: $groupId, label: $label)';
 }
 
-/// Returns a factory for the current timezone [tz.Location].
-///
-/// Kept separate from the canonical [clockProvider] (clock answers "what
-/// instant", this answers "in which zone"). Defaults to `() => tz.local`.
-/// Override in tests with a known location:
-/// ```dart
-/// timezoneLocationProvider.overrideWith((ref) => () => tz.getLocation('UTC'))
-/// ```
-@riverpod
-tz.Location Function() timezoneLocation(Ref ref) =>
-    () => tz.local;
-
 /// The soonest [NextAlarm] across all enabled groups, or null when no group
 /// is armed (or the group list is still loading).
 ///

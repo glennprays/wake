@@ -22,6 +22,7 @@
 library;
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 part 'clock_provider.g.dart';
 
@@ -31,3 +32,15 @@ typedef WakeClock = DateTime Function();
 /// Provides `() => DateTime.now()` (local wall clock) in production.
 @Riverpod(keepAlive: true)
 WakeClock clock(Ref ref) => DateTime.now;
+
+/// Returns a factory for the current timezone [tz.Location].
+///
+/// Kept separate from the canonical [clockProvider] (clock answers "what
+/// instant", this answers "in which zone"). Defaults to `() => tz.local`.
+/// Override in tests with a known location:
+/// ```dart
+/// timezoneLocationProvider.overrideWith((ref) => () => tz.getLocation('UTC'))
+/// ```
+@riverpod
+tz.Location Function() timezoneLocation(Ref ref) =>
+    () => tz.local;
