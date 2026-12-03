@@ -26,8 +26,14 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "dev.glennpray.wake"
+        // The id must contain "alarm" or "clock". Transsion's freezer ("Hiber",
+        // on Infinix / Tecno / itel) holds every alarm of a backgrounded app
+        // until the app is opened again, except for packages whose name
+        // contains "alarm", "clock" or "calendar"
+        // (/product/tranusf/config/hiber/hiber.json, proxies.alarm.whitePackages).
+        // Do not rename without re-running the closed-app alarm test on a
+        // Transsion device.
+        applicationId = "dev.glennpray.wake.alarmclock"
         // minSdk 23 is the `alarm` package floor (INSTALL-ANDROID Step 1); set
         // explicitly rather than inheriting flutter.minSdkVersion so a Flutter
         // SDK bump can never drop us below the plugin's requirement.

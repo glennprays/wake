@@ -6,7 +6,7 @@
 > the pure planner/mapper/permission logic — the actual firing, lock-screen ring,
 > Doze survival, kill/reboot re-arm, and OEM behavior must be confirmed here.
 
-App id: `dev.glennpray.wake` · FGS type at runtime: `mediaPlayback` (the `alarm`
+App id: `dev.glennpray.wake.alarmclock` · FGS type at runtime: `mediaPlayback` (the `alarm`
 plugin's `AlarmService`) · Ring host: `MainActivity` (`showWhenLocked` +
 `turnScreenOn`) launched by the full-screen intent.
 
@@ -85,7 +85,7 @@ a later phase — confirm once that lands; until then the alarm loops until stop
 2. Force-stop the app, then wait for the fire minute:
 
 ```bash
-adb shell am force-stop dev.glennpray.wake
+adb shell am force-stop dev.glennpray.wake.alarmclock
 ```
 
 **Pass:** the alarm still rings (AlarmManager fires independently of the process;
