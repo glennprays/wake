@@ -51,13 +51,13 @@ class OnboardingScreen extends ConsumerWidget {
                     const SizedBox(height: 56),
                     // Headline — Clash 600 32 px (DESIGN_BRIEF §2 "Heading")
                     Text(
-                      "Three permissions, then you'll never oversleep.",
+                      'Three settings so your alarms go off on time',
                       style: tok.heading(),
                     ),
                     const SizedBox(height: 12),
                     // Sub-headline
                     Text(
-                      'Set them once. Wake never asks again.',
+                      'You only do this once.',
                       style: tok.bodyStyle(size: 15, color: tok.label),
                     ),
                     const SizedBox(height: 44),
@@ -75,16 +75,16 @@ class OnboardingScreen extends ConsumerWidget {
                     const SizedBox(height: 32),
                     // ── Footnote ─────────────────────────────────────
                     Text(
-                      'Without these, Android can silently delay your alarm.',
+                      'Without them, Android can hold an alarm back until the phone wakes up.',
                       style: tok.captionStyle(),
                     ),
                     const SizedBox(height: 12),
                     // ── OEM autostart note ────────────────────────────
                     Text(
-                      'Xiaomi, Samsung, and Oppo devices may also aggressively '
-                      'kill background processes. If an alarm misses, open '
-                      'battery settings and whitelist Wake, or check '
-                      'dontkillmyapp.com for your device.',
+                      'Some phones (Infinix, Xiaomi, Oppo, Samsung) close apps '
+                      'in the background. If an alarm is missed, let Wake run '
+                      'in the background in battery settings. dontkillmyapp.com '
+                      'has steps for your phone.',
                       style: tok.captionStyle(),
                     ),
                     if (stateAsync.value?.autoStartAvailable ?? false)
@@ -150,7 +150,7 @@ class _PermissionRows extends StatelessWidget {
         PermissionRow(
           step: 1,
           title: 'Notifications',
-          description: 'So the alarm can show and sound',
+          description: 'So the alarm can show up and make sound',
           status: state.notifications,
           onAllow: controller.requestNotification,
         ),
@@ -158,7 +158,7 @@ class _PermissionRows extends StatelessWidget {
         PermissionRow(
           step: 2,
           title: 'Exact alarms',
-          description: 'Fire at the exact minute',
+          description: 'So it rings at the minute you set',
           status: state.exactAlarm,
           onAllow: controller.openExactAlarmSettings,
         ),
@@ -166,7 +166,7 @@ class _PermissionRows extends StatelessWidget {
         PermissionRow(
           step: 3,
           title: 'Ignore battery optimization',
-          description: "Android won't delay it while you sleep",
+          description: 'So Android does not delay it overnight',
           status: state.batteryOptimization,
           onAllow: controller.openBatteryOptimizationSettings,
         ),
@@ -187,7 +187,7 @@ class _RowsLoading extends StatelessWidget {
         PermissionRow(
           step: 1,
           title: 'Notifications',
-          description: 'So the alarm can show and sound',
+          description: 'So the alarm can show up and make sound',
           status: PermissionStatus.notGranted,
           onAllow: () {},
         ),
@@ -195,7 +195,7 @@ class _RowsLoading extends StatelessWidget {
         PermissionRow(
           step: 2,
           title: 'Exact alarms',
-          description: 'Fire at the exact minute',
+          description: 'So it rings at the minute you set',
           status: PermissionStatus.notGranted,
           onAllow: () {},
         ),
@@ -203,7 +203,7 @@ class _RowsLoading extends StatelessWidget {
         PermissionRow(
           step: 3,
           title: 'Ignore battery optimization',
-          description: "Android won't delay it while you sleep",
+          description: 'So Android does not delay it overnight',
           status: PermissionStatus.notGranted,
           onAllow: () {},
         ),

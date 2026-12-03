@@ -105,10 +105,10 @@ void main() {
       expect(find.text('Shake to stop'), findsOneWidget);
     });
 
-    testWidgets('renders "Shake — keep going" status copy initially',
+    testWidgets('renders "Keep shaking" status copy initially',
         (tester) async {
       await _present(tester, FakeAlarmScheduler(), FakeTimerFactory());
-      expect(find.text('Shake — keep going'), findsOneWidget);
+      expect(find.text('Keep shaking'), findsOneWidget);
     });
 
     testWidgets('simulate-tap affordance is visible', (tester) async {

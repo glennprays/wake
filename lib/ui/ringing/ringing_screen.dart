@@ -384,13 +384,13 @@ class _RingingContent extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            "I'm up — stop all $remaining remaining ›",
+                            "I'm up. Stop all $remaining ›",
                             textAlign: TextAlign.center,
                             style: tok.bodyStyle(size: 15, color: tok.onDawnBody),
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'ends the chain for today',
+                            'no more alarms today',
                             textAlign: TextAlign.center,
                             style: tok.captionStyle(color: tok.onDawnHint),
                           ),

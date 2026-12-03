@@ -186,7 +186,7 @@ class _AnswerField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final display = entered.isEmpty ? '—' : entered;
+    final display = entered.isEmpty ? '?' : entered;
 
     final child = Container(
       key: const Key('math_answer_field'),

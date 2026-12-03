@@ -89,7 +89,7 @@ void main() {
       await _pumpAndLoad(tester);
 
       expect(
-        find.textContaining("Three permissions, then you'll never oversleep."),
+        find.textContaining('Three settings so your alarms go off on time'),
         findsOneWidget,
       );
     });
@@ -115,7 +115,7 @@ void main() {
 
       expect(
         find.textContaining(
-          'Without these, Android can silently delay your alarm.',
+          'Without them, Android can hold an alarm back until the phone wakes up.',
         ),
         findsOneWidget,
       );

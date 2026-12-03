@@ -38,7 +38,6 @@ void main() {
     test('message points at the Alarms & reminders fix', () {
       const ex = ExactAlarmPermissionException();
       expect(ex.message, contains('Alarms & reminders'));
-      expect(ex.message, contains('arm again'));
     });
 
     test('voice: no exclamation marks', () {

@@ -329,7 +329,7 @@ void main() {
     await _settle(tester);
 
     expect(
-      find.textContaining('Plays at the volume below'),
+      find.textContaining('Plays at your alarm volume'),
       findsOneWidget,
     );
   });

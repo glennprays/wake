@@ -185,13 +185,13 @@ void main() {
       expect(find.text('Morning'), findsOneWidget);
     });
 
-    testWidgets('renders Mon–Fri schedule summary', (tester) async {
+    testWidgets('renders Mon to Fri schedule summary', (tester) async {
       await tester.pumpWidget(
         _wrap(const HomeScreen(), repo: repo, scheduler: FakeAlarmScheduler()),
       );
       await _pumpAndLoad(tester);
 
-      expect(find.textContaining('Mon–Fri'), findsOneWidget);
+      expect(find.textContaining('Mon to Fri'), findsOneWidget);
     });
 
     testWidgets('renders alarm count in row subtitle', (tester) async {
@@ -293,7 +293,7 @@ void main() {
       await _pumpAndLoad(tester);
 
       expect(
-        find.textContaining('Build your first wake sequence'),
+        find.textContaining('No alarms yet'),
         findsOneWidget,
       );
     });
@@ -320,7 +320,7 @@ void main() {
   // ── 3. NextAlarmIndicator ─────────────────────────────────────────────────
 
   group('NextAlarmIndicator', () {
-    testWidgets('shows NO SEQUENCE ARMED when nextAlarm is null',
+    testWidgets('shows NO ALARM SET when nextAlarm is null',
         (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -332,7 +332,7 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.textContaining('NO SEQUENCE ARMED'), findsOneWidget);
+      expect(find.textContaining('NO ALARM SET'), findsOneWidget);
     });
 
     testWidgets('shows NEXT IN Xh Ym for alarm within 24 h', (tester) async {
@@ -626,12 +626,12 @@ class _FakeNextAlarmIndicator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (nextAlarm == null) {
-      return const Text('NO SEQUENCE ARMED');
+      return const Text('NO ALARM SET');
     }
     final now = DateTime.now().toUtc();
     final delta = nextAlarm!.fireAtUtc.difference(now);
     if (delta.isNegative) {
-      return const Text('NO SEQUENCE ARMED');
+      return const Text('NO ALARM SET');
     }
     if (delta.inHours < 24) {
       final h = delta.inHours;

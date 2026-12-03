@@ -175,7 +175,7 @@ NotificationSettings _notificationSettingsFor(AlarmGroup group) {
   final wakeProof = group.dismissMode == DismissMode.wakeProof;
   return NotificationSettings(
     title: group.name,
-    body: 'Wake up',
+    body: 'Time to get up',
     stopButton: wakeProof ? null : 'Stop',
     androidStopAlarmOnDismiss: !wakeProof,
   );

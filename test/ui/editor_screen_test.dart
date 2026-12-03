@@ -286,8 +286,11 @@ void main() {
     await tester.pumpWidget(_wrap(repo: repo));
     await _settle(tester);
 
-    // START opens the picker in typing mode: hour and minute are text fields.
+    // START opens the dial; the keyboard icon switches to typing.
     await tester.tap(find.text('06:00'));
+    await tester.pumpAndSettle();
+    expect(find.text('Select time'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.keyboard_outlined));
     await tester.pumpAndSettle();
     expect(find.text('Enter time'), findsOneWidget);
 

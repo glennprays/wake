@@ -92,8 +92,8 @@ class TapDismissArea extends StatelessWidget {
         if (hasNext) ...[
           const SizedBox(height: 8),
           Text(
-            'silences this alarm only — '
-            '${_fmtTime(pos.nextAlarm!.hour, pos.nextAlarm!.minute)} still rings',
+            'Stops this one. '
+            '${_fmtTime(pos.nextAlarm!.hour, pos.nextAlarm!.minute)} still rings.',
             textAlign: TextAlign.center,
             style: tok.captionStyle(color: tok.onDawnSubCaption),
           ),

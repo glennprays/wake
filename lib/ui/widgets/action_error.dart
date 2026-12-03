@@ -42,6 +42,6 @@ void showArmError(BuildContext context, WidgetRef ref, Exception error) {
     case ArmFailedException(:final message):
       showWakeSnack(context, message);
     default:
-      showWakeSnack(context, "Can't arm this sequence. Try again.");
+      showWakeSnack(context, "Couldn't switch it on. Try again.");
   }
 }

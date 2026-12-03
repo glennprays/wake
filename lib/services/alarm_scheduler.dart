@@ -64,7 +64,7 @@ class ArmFailedException implements Exception {
   const ArmFailedException();
 
   String get message =>
-      "Can't schedule this sequence. Android refused the alarm. Arm it again.";
+      "Android didn't accept the alarm. Try switching it on again.";
 
   @override
   String toString() => message;

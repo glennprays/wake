@@ -13,7 +13,8 @@
 /// override so it stays grayscale-at-rest (white accent, surface background).
 /// We chose this over a custom wheel because Flutter's M3 picker handles
 /// accessibility and input modes out of the box, and the override keeps the
-/// design token contract. It opens in typing mode; the dial is one tap away.
+/// design token contract. It opens on the dial; the keyboard icon switches to
+/// typing the time.
 library;
 
 import 'package:flutter/material.dart';
@@ -114,7 +115,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
 
   Future<void> _pickInterval() async {
     final v = await _showIntDialog(
-      label: 'Interval (minutes)',
+      label: 'Minutes between alarms',
       initial: _intervalMinutes,
       min: 1,
       max: 120,
@@ -124,7 +125,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
 
   Future<void> _pickCount() async {
     final v = await _showIntDialog(
-      label: 'Number of alarms',
+      label: 'How many alarms',
       initial: _count,
       min: 1,
       max: 20,
@@ -156,7 +157,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     final v = await showDialog<int>(
       context: context,
       builder: (ctx) => _DurationPickerDialog(
-        title: 'Snooze duration',
+        title: 'Snooze for',
         options: options,
         currentMinutes: current.inMinutes,
       ),
@@ -169,7 +170,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     final v = await showDialog<int>(
       context: context,
       builder: (ctx) => _DurationPickerDialog(
-        title: 'Ring duration',
+        title: 'Each alarm rings for',
         options: options,
         currentMinutes: current.inSeconds ~/ 60,
         labeller: (s) => s < 60 ? '${s}s' : '${s ~/ 60} min',
@@ -205,7 +206,6 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     return showTimePicker(
       context: ctx,
       initialTime: initial,
-      initialEntryMode: TimePickerEntryMode.input,
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
@@ -221,7 +221,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
               backgroundColor: tok.surface,
               dialBackgroundColor: tok.bgNight,
               dialHandColor: tok.accent,
-              entryModeIconColor: tok.dormant,
+              // Visible enough to find: it switches between dial and typing.
+              entryModeIconColor: tok.text,
               // The picker defaults to textTheme.displayLarge — our 90 px ring
               // time — which overflows the hour/minute boxes (one digit shows).
               hourMinuteTextStyle: const TextStyle(
@@ -363,7 +364,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
         ),
         decoration: const InputDecoration(
           border: InputBorder.none,
-          hintText: 'Name your sequence',
+          hintText: 'Name (optional)',
           hintStyle: TextStyle(
             fontFamily: 'ClashDisplay',
             fontWeight: FontWeight.w600,
@@ -579,7 +580,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
         ),
         const SizedBox(height: 6),
         Text(
-          draft.repeatDays.isEmpty ? 'One-shot — fires once only' : '',
+          draft.repeatDays.isEmpty ? 'No days picked, so it rings once' : '',
           style: tok.captionStyle(),
         ),
       ],
@@ -740,7 +741,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
 
         // ── Escalate ─────────────────────────────────────────────────────
         _RingSettingsRow(
-          label: 'Escalate',
+          label: 'Louder each time',
           trailing: WakeToggle(
             value: draft.escalate,
             onChanged: _notifier.setEscalate,

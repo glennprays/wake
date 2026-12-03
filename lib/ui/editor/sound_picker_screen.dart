@@ -244,8 +244,8 @@ class _SoundPickerScreenState extends ConsumerState<SoundPickerScreen> {
           const Padding(
             padding: EdgeInsets.fromLTRB(18, 14, 18, 24),
             child: Text(
-              'Plays at the volume below, fading in over 8s. '
-              'Each nag rings for 60s.',
+              'Plays at your alarm volume and gets louder over the first '
+              'few seconds.',
               style: TextStyle(
                 fontFamily: 'GeneralSans',
                 fontWeight: FontWeight.w400,

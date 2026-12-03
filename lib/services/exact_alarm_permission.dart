@@ -20,8 +20,8 @@ class ExactAlarmPermissionException implements Exception {
 
   /// User-facing copy pointing at the exact setting to toggle.
   String get message =>
-      'Exact alarms are off. Turn on "Alarms & reminders" for Wake in '
-      'Android settings, then arm again.';
+      'Wake needs "Alarms & reminders" turned on in Android settings to '
+      'ring on time.';
 
   @override
   String toString() => 'ExactAlarmPermissionException: $message';

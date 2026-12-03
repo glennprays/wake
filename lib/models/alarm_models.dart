@@ -33,7 +33,7 @@ class Alarm {
     this.enabled = true,
     required this.order,
   })  : assert(timeMinutes >= 0 && timeMinutes <= 1439,
-            'timeMinutes must be 0–1439');
+            'timeMinutes must be 0 to 1439');
 
   final String id;
 

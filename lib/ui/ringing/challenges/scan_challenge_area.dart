@@ -157,7 +157,7 @@ class _ScanChallengeAreaState extends State<ScanChallengeArea>
       children: [
         // ── Eyebrow ───────────────────────────────────────────────────────
         Text(
-          'Scan your code to stop',
+          'Scan any code to stop',
           textAlign: TextAlign.center,
           style: tok.sectionHeader(size: 11, color: tok.onDawnEyebrow),
         ),
@@ -389,7 +389,7 @@ class _VerifiedOverlay extends StatelessWidget {
       color: tok.scrimVerified,
       alignment: Alignment.center,
       child: Text(
-        '✓ verified',
+        '✓ Got it',
         style: tok.titleStyle(size: 16, color: tok.onDawnWarm),
       ),
     );

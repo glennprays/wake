@@ -327,10 +327,10 @@ void main() {
         alarmId: 'a2',
       );
 
-      expect(find.textContaining('stop all 4 remaining'), findsOneWidget);
+      expect(find.textContaining('Stop all 4'), findsOneWidget);
     });
 
-    testWidgets('"ends the chain for today" caption is present', (tester) async {
+    testWidgets('"no more alarms today" caption is present', (tester) async {
       await _present(
         tester,
         FakeAlarmScheduler(),
@@ -339,7 +339,7 @@ void main() {
         alarmId: 'a2',
       );
 
-      expect(find.text('ends the chain for today'), findsOneWidget);
+      expect(find.text('no more alarms today'), findsOneWidget);
     });
   });
 

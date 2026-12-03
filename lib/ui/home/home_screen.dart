@@ -217,7 +217,7 @@ class _HeaderRow extends ConsumerWidget {
       if (context.mounted) {
         showWakeSnack(
           context,
-          'Imported ${_sequences(n)}. Arm them when ready.',
+          'Imported ${_sequences(n)}. They are off until you switch them on.',
         );
       }
     } on ConfigImportException {
@@ -353,7 +353,7 @@ class _GroupRow extends ConsumerWidget {
         backgroundColor: tok.surface,
         title: Text('Delete ${group.name}?', style: tok.titleStyle()),
         content: Text(
-          'Its alarms are cancelled.',
+          'Its alarms will stop.',
           style: tok.bodyStyle(size: 15),
         ),
         actions: [
@@ -410,7 +410,7 @@ class _GroupRow extends ConsumerWidget {
     if (days.containsAll(allWeekdays) &&
         !days.contains(Weekday.saturday) &&
         !days.contains(Weekday.sunday)) {
-      return 'Mon–Fri';
+      return 'Mon to Fri';
     }
     if (days.containsAll(allWeekend) && days.length == 2) return 'Weekends';
 
@@ -437,12 +437,12 @@ class _EmptyState extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Build your first wake sequence',
+          'No alarms yet',
           style: tok.heading(color: tok.label),
         ),
         const SizedBox(height: 8),
         Text(
-          'Tap + to create a chain of alarms that fires in sequence until you get up.',
+          'Tap + to set a few alarms a couple of minutes apart. They keep going until you stop them.',
           style: tok.bodyStyle(size: 14, color: tok.dormant),
         ),
       ],
@@ -457,12 +457,12 @@ class _NoArmedState extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'No alarms armed',
+          'Nothing armed',
           style: tok.heading(color: tok.label),
         ),
         const SizedBox(height: 8),
         Text(
-          'Arm a sequence below to start the chain.',
+          'Switch one on below.',
           style: tok.bodyStyle(size: 14, color: tok.dormant),
         ),
       ],

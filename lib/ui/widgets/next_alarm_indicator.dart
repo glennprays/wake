@@ -4,7 +4,7 @@
 /// Variants:
 ///   "NEXT IN 6H 24M"    — armed, fires within 24 h (relative countdown)
 ///   "NEXT SAT 08:00"    — armed, fires 24 h+ away (day-of-week + local time)
-///   "NO SEQUENCE ARMED" — nothing armed / provider null
+///   "NO ALARM SET": nothing armed / provider null
 ///
 /// All strings are uppercase with .12 em tracking on the eyebrow ("NEXT IN")
 /// and tabular-nums on all time figures.
@@ -77,7 +77,7 @@ class _NoAlarmBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return _BannerShell(
       child: Text(
-        'NO SEQUENCE ARMED',
+        'NO ALARM SET',
         style: tok.nextInLabel(color: tok.dormant),
       ),
     );

@@ -105,9 +105,9 @@ void main() {
   // ── 1. UI elements ────────────────────────────────────────────────────────
 
   group('scan challenge: UI', () {
-    testWidgets('renders "Scan your code to stop" eyebrow', (tester) async {
+    testWidgets('renders "Scan any code to stop" eyebrow', (tester) async {
       await _present(tester, FakeAlarmScheduler(), FakeTimerFactory());
-      expect(find.text('Scan your code to stop'), findsOneWidget);
+      expect(find.text('Scan any code to stop'), findsOneWidget);
     });
 
     testWidgets('viewfinder tap-target is present', (tester) async {
@@ -134,14 +134,14 @@ void main() {
   // ── 2. Simulate scan → verified → stop ────────────────────────────────────
 
   group('scan challenge: simulate path', () {
-    testWidgets('tapping viewfinder shows "✓ verified" overlay',
+    testWidgets('tapping viewfinder shows "✓ Got it" overlay',
         (tester) async {
       await _present(tester, FakeAlarmScheduler(), FakeTimerFactory());
 
       await tester.tap(find.byKey(const Key('scan_viewfinder')));
       await tester.pump(); // setState(_verified = true)
 
-      expect(find.text('✓ verified'), findsOneWidget);
+      expect(find.text('✓ Got it'), findsOneWidget);
 
       // Drain the 650 ms Future.delayed so no pending timers remain after
       // this test case exits.

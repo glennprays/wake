@@ -164,7 +164,7 @@ class _ShakeChallengeAreaState extends State<ShakeChallengeArea> {
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Text(
-              'Shake — keep going',
+              'Keep shaking',
               textAlign: TextAlign.center,
               style: tok.bodyStyle(size: 15, color: tok.onDawnBody),
             ),
