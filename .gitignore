@@ -46,3 +46,8 @@ CLAUDE.local.md
 # Local scratch
 scratchpad/
 *.log
+
+# Clash Display / General Sans (ITF Free Font License): bundling in the app is
+# allowed, publishing the files is not. Download from fontshare.com; CI restores
+# them from repository secrets (.github/actions/restore-fonts).
+assets/fonts/*.otf

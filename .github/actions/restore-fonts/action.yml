@@ -1,0 +1,31 @@
+name: Restore fonts
+description: >
+  Clash Display and General Sans (ITF Free Font License) may be bundled in the
+  app but not published as files, so they are not in the repo. Each one is a
+  gzip+base64 repository secret, written back into assets/fonts here.
+inputs:
+  clash-bold: {required: true}
+  clash-semibold: {required: true}
+  general-regular: {required: true}
+  general-medium: {required: true}
+  general-semibold: {required: true}
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        CLASH_BOLD: ${{ inputs.clash-bold }}
+        CLASH_SEMIBOLD: ${{ inputs.clash-semibold }}
+        GENERAL_REGULAR: ${{ inputs.general-regular }}
+        GENERAL_MEDIUM: ${{ inputs.general-medium }}
+        GENERAL_SEMIBOLD: ${{ inputs.general-semibold }}
+      run: |
+        mkdir -p assets/fonts
+        write() { [ -n "$2" ] || { echo "::error::font secret for $1 is empty"; exit 1; }
+                  printf '%s' "$2" | base64 --decode | gunzip > "assets/fonts/$1"; }
+        write ClashDisplay-Bold.otf "$CLASH_BOLD"
+        write ClashDisplay-Semibold.otf "$CLASH_SEMIBOLD"
+        write GeneralSans-Regular.otf "$GENERAL_REGULAR"
+        write GeneralSans-Medium.otf "$GENERAL_MEDIUM"
+        write GeneralSans-Semibold.otf "$GENERAL_SEMIBOLD"
+        ls -l assets/fonts
