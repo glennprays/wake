@@ -18,8 +18,9 @@ library;
 // Prefixed: the `alarm` package's `Alarm`/`AlarmSettings` would clash with the
 // model's `Alarm`. Everything OS-facing goes through `ap.`.
 import 'package:alarm/alarm.dart' as ap;
+// Not re-exported by package:alarm; thrown by Alarm.set.
+import 'package:alarm/utils/alarm_exception.dart' as ap;
 import 'package:timezone/timezone.dart' as tz;
-import 'package:wake/data/alarm_repository.dart';
 import 'package:wake/models/alarm_models.dart';
 import 'package:wake/services/alarm_scheduler.dart';
 import 'package:wake/services/alarm_settings_mapper.dart';
@@ -37,8 +38,8 @@ Future<void> initAlarmBackend() => ap.Alarm.init();
 
 /// Thin seam over the `alarm` plugin's static calls.
 ///
-/// Lets the scheduler's orchestration (permission gating, idempotent
-/// cancel-then-set, snooze-id reuse) be host-tested with a fake. Production uses
+/// Lets the scheduler's orchestration (permission gating, reconcile,
+/// snooze-id reuse) be host-tested with a fake. Production uses
 /// [PluginAlarmApi]; its calls go over a method channel and only run on device.
 abstract interface class AlarmApi {
   /// Schedules (or replaces, same id) an exact alarm. Returns success.
@@ -46,6 +47,12 @@ abstract interface class AlarmApi {
 
   /// Cancels the alarm with [id]. No-op if none is scheduled.
   Future<bool> stop(int id);
+
+  /// Every alarm the plugin currently stores (scheduled or ringing).
+  Future<List<ap.AlarmSettings>> getAlarms();
+
+  /// The ringing alarms: current set on listen, then every change.
+  Stream<List<ap.AlarmSettings>> get ringing;
 }
 
 /// Real [AlarmApi] forwarding to the `alarm` plugin's static surface.
@@ -58,23 +65,27 @@ class PluginAlarmApi implements AlarmApi {
 
   @override
   Future<bool> stop(int id) => ap.Alarm.stop(id);
+
+  @override
+  Future<List<ap.AlarmSettings>> getAlarms() => ap.Alarm.getAlarms();
+
+  @override
+  Stream<List<ap.AlarmSettings>> get ringing =>
+      ap.Alarm.ringing.map((s) => s.alarms.toList());
 }
 
 /// Schedules an [AlarmGroup]'s alarms as independent exact OS alarms.
 class AndroidAlarmScheduler implements AlarmScheduler {
   AndroidAlarmScheduler({
-    required AlarmRepository repository,
     required tz.Location Function() resolveLocation,
     required ExactAlarmGate exactAlarmGate,
     AlarmApi alarmApi = const PluginAlarmApi(),
     DateTime Function() clock = DateTime.now,
-  })  : _repo = repository,
-        _locationOf = resolveLocation,
-        _gate = exactAlarmGate,
-        _api = alarmApi,
-        _now = clock;
+  }) : _locationOf = resolveLocation,
+       _gate = exactAlarmGate,
+       _api = alarmApi,
+       _now = clock;
 
-  final AlarmRepository _repo;
   final tz.Location Function() _locationOf;
   final ExactAlarmGate _gate;
   final AlarmApi _api;
@@ -91,7 +102,7 @@ class AndroidAlarmScheduler implements AlarmScheduler {
     await requireExactAlarmPermission(_gate);
 
     for (final scheduled in plan) {
-      await _api.set(toAlarmSettings(scheduled, group));
+      await _set(toAlarmSettings(scheduled, group));
     }
   }
 
@@ -99,21 +110,99 @@ class AndroidAlarmScheduler implements AlarmScheduler {
   Future<void> disarm(AlarmGroup group) => _cancelGroupAlarms(group);
 
   @override
-  Future<void> rearmAll(List<AlarmGroup> groups) async {
+  Future<Set<String>> reconcile(List<AlarmGroup> groups) async {
     // Degrade gracefully on a revoked capability (build-spec §6): we cannot
     // schedule, so do nothing rather than throw on the boot path. The
-    // permission-state-changed broadcast re-triggers a re-arm once re-granted.
-    if (!await _gate.canScheduleExactAlarms()) return;
+    // permission-state-changed broadcast re-triggers a reconcile once granted.
+    if (!await _gate.canScheduleExactAlarms()) return {};
+
+    final stored = {for (final s in await _api.getAlarms()) s.id: s};
+    final present = stored.keys.toSet();
+    final now = _now();
+    final wanted = <int>{};
 
     for (final group in groups) {
       if (!group.enabled) continue;
-      // cancel-then-set keyed by osAlarmId → an already-armed group is never
-      // double-scheduled, and a tz/time shift cleanly replaces the prior fire.
+      for (final alarm in group.alarms) {
+        if (alarm.enabled) wanted.add(alarm.osAlarmId);
+      }
+      final oneShot = group.repeatDays.isEmpty;
       for (final scheduled in _plan(group)) {
-        await _api.stop(scheduled.osAlarmId);
-        await _api.set(toAlarmSettings(scheduled, group));
+        final cur = stored[scheduled.osAlarmId];
+        // Ringing or just due: leave it; its ring-end triggers the next pass.
+        if (cur != null && !cur.dateTime.isAfter(now)) continue;
+        // A consumed one-shot step is never re-armed.
+        if (oneShot && cur == null) continue;
+        final next = toAlarmSettings(scheduled, group);
+        if (cur != null && _same(cur, next)) continue;
+        try {
+          await _api.set(next);
+          present.add(next.id);
+        } on ap.AlarmException {
+          // The boot/reconcile path must not throw; the next pass retries.
+        }
       }
     }
+
+    // Orphans: alarms whose chain step is gone, disabled or disarmed.
+    for (final id in stored.keys) {
+      if (id == testOsAlarmId) continue;
+      final orphan = id > 0
+          ? !wanted.contains(id)
+          : id <= -2 && !wanted.contains(osAlarmIdFromSnoozeId(id));
+      if (orphan) {
+        await _api.stop(id);
+        present.remove(id);
+      }
+    }
+
+    return {
+      for (final group in groups)
+        if (group.enabled &&
+            group.repeatDays.isEmpty &&
+            !group.alarms.any(
+              (a) =>
+                  present.contains(a.osAlarmId) ||
+                  present.contains(snoozeIdFor(a.osAlarmId)),
+            ))
+          group.id,
+    };
+  }
+
+  @override
+  Stream<List<RingingAlarm>> watchRinging() =>
+      _api.ringing.asyncMap((list) async {
+        final out = <RingingAlarm>[];
+        for (final s in list) {
+          final p = decodeRingPayload(s.payload);
+          if (p == null) {
+            // Stored by a pre-upgrade build: nothing to trace it to.
+            await _api.stop(s.id);
+            continue;
+          }
+          out.add(
+            RingingAlarm(
+              osAlarmId: s.id,
+              groupId: p.groupId,
+              alarmId: p.alarmId,
+              firedAt: s.dateTime,
+              isSnooze: s.id < 0,
+              isTest: p.isTest,
+            ),
+          );
+        }
+        return out;
+      });
+
+  @override
+  Future<void> test(AlarmGroup group) async {
+    await requireExactAlarmPermission(_gate);
+    await _set(
+      toTestAlarmSettings(
+        group,
+        fireAt: _now().add(const Duration(seconds: 2)),
+      ),
+    );
   }
 
   @override
@@ -129,24 +218,30 @@ class AndroidAlarmScheduler implements AlarmScheduler {
     // Cancel any prior snooze for this alarm first so it never double-rings.
     await _api.stop(snoozeId);
     final fireAt = _now().add(duration);
-    await _api.set(toSnoozeAlarmSettings(alarm, group, fireAt: fireAt));
+    await _set(toSnoozeAlarmSettings(alarm, group, fireAt: fireAt));
   }
 
   @override
   Future<void> stopAllRemaining(AlarmGroup group) => _cancelGroupAlarms(group);
 
-  /// Re-arms every persisted group — the entrypoint a boot / package-replaced /
-  /// timezone-change bridge calls. Reads from the injected [AlarmRepository] so
-  /// the native side only has to invoke one method.
-  ///
-  /// Idempotent and keyed by [Alarm.osAlarmId] via [rearmAll].
-  Future<void> rearmAllFromRepository() => rearmAll(_repo.getAll());
+  /// Schedules [settings], surfacing a plugin refusal as [ArmFailedException].
+  Future<void> _set(ap.AlarmSettings settings) async {
+    try {
+      await _api.set(settings);
+    } on ap.AlarmException {
+      throw const ArmFailedException();
+    }
+  }
+
+  /// Same settings, regardless of the zone the stored instant is expressed in.
+  static bool _same(ap.AlarmSettings a, ap.AlarmSettings b) =>
+      a.copyWith(dateTime: a.dateTime.toUtc()) ==
+      b.copyWith(dateTime: b.dateTime.toUtc());
 
   /// Cancels a group's currently-pending OS alarms — both the chain steps and
   /// any in-flight snooze. Shared by [disarm] (caller also persists
-  /// `enabled = false`) and [stopAllRemaining] ("I'm up": leaves the group
-  /// enabled so future recurrence re-arms on the next rollover / boot — this
-  /// does NOT reschedule the next occurrence here).
+  /// `enabled = false`) and [stopAllRemaining] ("I'm up": the caller records
+  /// the skip and reconciles, which schedules the next occurrence).
   Future<void> _cancelGroupAlarms(AlarmGroup group) async {
     for (final alarm in group.alarms) {
       await _api.stop(alarm.osAlarmId);

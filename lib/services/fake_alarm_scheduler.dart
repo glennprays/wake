@@ -4,6 +4,8 @@
 /// without the OS layer. Pure Dart — no Flutter, no platform channels.
 library;
 
+import 'dart:async';
+
 import 'package:wake/models/alarm_models.dart';
 import 'package:wake/services/alarm_scheduler.dart';
 
@@ -22,8 +24,23 @@ class FakeAlarmScheduler implements AlarmScheduler {
   /// Groups passed to [disarm], in call order.
   final List<AlarmGroup> disarmCalls = [];
 
-  /// Each [rearmAll] invocation's argument list, in call order.
-  final List<List<AlarmGroup>> rearmAllCalls = [];
+  /// Each [reconcile] invocation's argument list, in call order.
+  final List<List<AlarmGroup>> reconcileCalls = [];
+
+  /// What the next [reconcile] calls return (consumed one-shot group ids).
+  Set<String> consumedToReturn = {};
+
+  /// Groups passed to [test], in call order.
+  final List<AlarmGroup> testCalls = [];
+
+  /// When set, [arm] records the call and then throws this.
+  Exception? armError;
+
+  final StreamController<List<RingingAlarm>> _ringing =
+      StreamController<List<RingingAlarm>>.broadcast();
+
+  /// Pushes a new ringing set to [watchRinging] listeners.
+  void emitRinging(List<RingingAlarm> alarms) => _ringing.add(alarms);
 
   /// `osAlarmId`s passed to [stop] (single-alarm silence), in call order.
   final List<int> stopCalls = [];
@@ -45,6 +62,8 @@ class FakeAlarmScheduler implements AlarmScheduler {
   @override
   Future<void> arm(AlarmGroup group) async {
     armCalls.add(group);
+    final error = armError;
+    if (error != null) throw error;
     if (group.enabled) {
       _armedGroupIds.add(group.id);
     }
@@ -57,13 +76,24 @@ class FakeAlarmScheduler implements AlarmScheduler {
   }
 
   @override
-  Future<void> rearmAll(List<AlarmGroup> groups) async {
-    rearmAllCalls.add(List.unmodifiable(groups));
+  Future<Set<String>> reconcile(List<AlarmGroup> groups) async {
+    reconcileCalls.add(List.unmodifiable(groups));
     for (final group in groups) {
       if (group.enabled) {
         _armedGroupIds.add(group.id);
+      } else {
+        _armedGroupIds.remove(group.id);
       }
     }
+    return consumedToReturn;
+  }
+
+  @override
+  Stream<List<RingingAlarm>> watchRinging() => _ringing.stream;
+
+  @override
+  Future<void> test(AlarmGroup group) async {
+    testCalls.add(group);
   }
 
   @override
@@ -91,7 +121,8 @@ class FakeAlarmScheduler implements AlarmScheduler {
   void reset() {
     armCalls.clear();
     disarmCalls.clear();
-    rearmAllCalls.clear();
+    reconcileCalls.clear();
+    testCalls.clear();
     stopCalls.clear();
     snoozeCalls.clear();
     stopAllRemainingCalls.clear();

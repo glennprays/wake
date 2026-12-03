@@ -10,9 +10,7 @@ void main() {
       id: id,
       name: 'Morning',
       enabled: enabled,
-      alarms: const [
-        Alarm(id: 'a1', osAlarmId: 1, timeMinutes: 360, order: 0),
-      ],
+      alarms: const [Alarm(id: 'a1', osAlarmId: 1, timeMinutes: 360, order: 0)],
       createdAt: now,
       updatedAt: now,
     );
@@ -51,15 +49,15 @@ void main() {
     expect(fake.isArmed('g1'), isFalse);
   });
 
-  test('rearmAll records the list and arms each enabled group', () async {
+  test('reconcile records the list and tracks armed state', () async {
     final fake = FakeAlarmScheduler();
     final enabled = makeGroup(id: 'g1');
     final disabled = makeGroup(id: 'g2', enabled: false);
 
-    await fake.rearmAll([enabled, disabled]);
+    await fake.reconcile([enabled, disabled]);
 
-    expect(fake.rearmAllCalls, hasLength(1));
-    expect(fake.rearmAllCalls.single, [enabled, disabled]);
+    expect(fake.reconcileCalls, hasLength(1));
+    expect(fake.reconcileCalls.single, [enabled, disabled]);
     expect(fake.isArmed('g1'), isTrue);
     expect(fake.isArmed('g2'), isFalse);
   });
@@ -115,7 +113,7 @@ void main() {
 
     expect(fake.armCalls, isEmpty);
     expect(fake.disarmCalls, isEmpty);
-    expect(fake.rearmAllCalls, isEmpty);
+    expect(fake.reconcileCalls, isEmpty);
     expect(fake.stopCalls, isEmpty);
     expect(fake.snoozeCalls, isEmpty);
     expect(fake.stopAllRemainingCalls, isEmpty);

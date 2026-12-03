@@ -6,7 +6,6 @@ import 'package:wake/bootstrap.dart';
 import 'package:wake/services/android_scheduler.dart';
 import 'package:wake/services/exact_alarm_permission.dart';
 import 'package:wake/services/permissions_gate.dart';
-import 'package:wake/state/alarm_repository_provider.dart';
 import 'package:wake/state/alarm_scheduler_provider.dart';
 import 'package:wake/state/onboarding_provider.dart';
 import 'package:wake/state/permissions_controller.dart';
@@ -21,14 +20,12 @@ Future<void> main() async {
       overrides: [
         // The scheduler MUST be overridden; the default body throws.
         // See lib/state/alarm_scheduler_provider.dart.
-        alarmSchedulerProvider.overrideWith((ref) async {
-          final repo = await ref.watch(alarmRepositoryProvider.future);
-          return AndroidAlarmScheduler(
-            repository: repo,
+        alarmSchedulerProvider.overrideWith(
+          (ref) async => AndroidAlarmScheduler(
             resolveLocation: () => tz.local,
             exactAlarmGate: const PermissionHandlerExactAlarmGate(),
-          );
-        }),
+          ),
+        ),
         // The permissions gate MUST be overridden; the default body throws.
         // Production: PermissionHandlerGate wrapping permission_handler calls.
         permissionsGateProvider.overrideWith(

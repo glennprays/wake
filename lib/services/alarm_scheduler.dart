@@ -12,6 +12,64 @@ library;
 
 import 'package:wake/models/alarm_models.dart';
 
+/// One OS alarm that is currently ringing, traced back to its chain step.
+class RingingAlarm {
+  const RingingAlarm({
+    required this.osAlarmId,
+    required this.groupId,
+    required this.alarmId,
+    required this.firedAt,
+    required this.isSnooze,
+    required this.isTest,
+  });
+
+  /// The OS request code that is sounding: a chain id, a snooze id or the
+  /// test id.
+  final int osAlarmId;
+  final String groupId;
+  final String alarmId;
+
+  /// The instant the alarm was scheduled to fire.
+  final DateTime firedAt;
+
+  /// Whether this is a snooze re-fire rather than the chain alarm itself.
+  final bool isSnooze;
+
+  /// Whether this is a "test this group now" ring.
+  final bool isTest;
+
+  @override
+  bool operator ==(Object other) =>
+      other is RingingAlarm &&
+      other.osAlarmId == osAlarmId &&
+      other.groupId == groupId &&
+      other.alarmId == alarmId &&
+      other.firedAt == firedAt &&
+      other.isSnooze == isSnooze &&
+      other.isTest == isTest;
+
+  @override
+  int get hashCode =>
+      Object.hash(osAlarmId, groupId, alarmId, firedAt, isSnooze, isTest);
+
+  @override
+  String toString() =>
+      'RingingAlarm($osAlarmId, $groupId/$alarmId, '
+      'firedAt: $firedAt, snooze: $isSnooze, test: $isTest)';
+}
+
+/// The OS refused to schedule an alarm even though the exact-alarm capability
+/// is on.
+class ArmFailedException implements Exception {
+  const ArmFailedException();
+
+  String get message =>
+      "Can't schedule this sequence. Android refused the alarm. Arm it again.";
+
+  @override
+  String toString() => message;
+}
+
 /// Schedules and cancels the OS-level alarms backing an [AlarmGroup].
 ///
 /// Implementations translate a group's enabled alarms into one exact OS alarm
@@ -30,11 +88,26 @@ abstract interface class AlarmScheduler {
   /// Cancels all of the [group]'s scheduled OS alarms.
   Future<void> disarm(AlarmGroup group);
 
-  /// Re-arms all enabled [groups] from persistence after the OS clears pending
-  /// alarms — `BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`, `TIMEZONE_CHANGED`,
-  /// `TIME_SET`, `DATE_CHANGED`. Idempotent and keyed by [Alarm.osAlarmId];
-  /// must never double-schedule an already-armed group.
-  Future<void> rearmAll(List<AlarmGroup> groups);
+  /// Brings the OS schedule in line with [groups] — the full persisted set.
+  ///
+  /// Schedules the next occurrence of every enabled alarm of every enabled
+  /// group, leaves alarms that are ringing or already correctly scheduled
+  /// alone, and cancels OS alarms that no longer belong to an enabled alarm.
+  /// Called after every ring start/end (recurrence rollover), on cold start,
+  /// boot, app update, time/zone change and permission regrant. Idempotent;
+  /// never throws on a revoked capability (does nothing instead).
+  ///
+  /// Returns the ids of enabled one-shot groups whose alarms have all fired
+  /// (nothing left scheduled): the caller disarms them.
+  Future<Set<String>> reconcile(List<AlarmGroup> groups);
+
+  /// The currently-ringing OS alarms: emits the current set on listen, then on
+  /// every change.
+  Stream<List<RingingAlarm>> watchRinging();
+
+  /// "Test this group now": rings the group's first alarm in a moment, with
+  /// the group's ring settings, without touching its schedule.
+  Future<void> test(AlarmGroup group);
 
   /// Silences a single currently-ringing OS alarm by its [osAlarmId].
   ///

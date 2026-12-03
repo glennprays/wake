@@ -7,14 +7,10 @@
 ///
 /// Production override in main.dart / bootstrap:
 /// ```dart
-/// alarmSchedulerProvider.overrideWith((ref) async {
-///   final repo = await ref.watch(alarmRepositoryProvider.future);
-///   return AndroidAlarmScheduler(
-///     repository: repo,
-///     resolveLocation: () => tz.local,
-///     exactAlarmGate: const PermissionHandlerExactAlarmGate(),
-///   );
-/// })
+/// alarmSchedulerProvider.overrideWith((ref) async => AndroidAlarmScheduler(
+///   resolveLocation: () => tz.local,
+///   exactAlarmGate: const PermissionHandlerExactAlarmGate(),
+/// ))
 /// ```
 ///
 /// Test override:
