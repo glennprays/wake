@@ -67,6 +67,19 @@ for your model. [dontkillmyapp.com](https://dontkillmyapp.com) has more detail.
 
 You need Flutter 3.44 and an Android SDK.
 
+The two typefaces are not in this repository. Their license (the ITF Free Font License)
+allows shipping them inside the app but not publishing the font files. Download
+[Clash Display](https://www.fontshare.com/fonts/clash-display) and
+[General Sans](https://www.fontshare.com/fonts/general-sans) from Fontshare and put these
+files in `assets/fonts/`:
+
+```
+ClashDisplay-Semibold.otf  ClashDisplay-Bold.otf
+GeneralSans-Regular.otf    GeneralSans-Medium.otf    GeneralSans-Semibold.otf
+```
+
+Then:
+
 ```bash
 flutter pub get
 dart run build_runner build --delete-conflicting-outputs
@@ -108,6 +121,10 @@ publishing, the workflow checks that the APK was signed with that key. Keep a co
 keystore somewhere safe: Android only installs an update if it is signed with the same
 key as the version already on the phone.
 
+CI restores the fonts from five more secrets, one per file (`FONT_CLASHDISPLAY_BOLD` and so
+on, each a gzipped, base64 copy). Pull requests from forks do not get secrets, so their CI
+run stops at that step.
+
 ## Project layout
 
 ```
@@ -125,5 +142,10 @@ Design decisions are written up in [`docs/adr`](docs/adr). The visual rules are 
 
 ## Credits
 
-Fonts are Clash Display and General Sans from Fontshare. Sounds and other assets are
+Clash Display and General Sans are from Fontshare under the ITF Free Font License and are
+not covered by this repository's license. The sounds are CC0; they and the other assets are
 listed in [`ASSET_CREDITS.md`](ASSET_CREDITS.md).
+
+## License
+
+The code is MIT licensed, see [`LICENSE`](LICENSE).
