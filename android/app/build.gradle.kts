@@ -8,12 +8,13 @@ plugins {
 // Gradle 8.11.1 + Kotlin 2.2.20 (android/settings.gradle.kts + the wrapper).
 // Flutter 3.44's defaults (AGP 9 / Gradle 9 / Kotlin 2.3) break the plugin set —
 // Gradle 9 removed jcenter(), which an older plugin still references. Stay on
-// 8.x; avoid AGP 8.6/8.7 (just_audio release-mode ExoPlayer bug). compile/target
-// SDK pinned to 35 to match AGP 8.9 (platform-35 installed).
+// 8.x; avoid AGP 8.6/8.7 (just_audio release-mode ExoPlayer bug). compileSdk 36
+// because androidx.core 1.18 (pulled by the plugin set) requires it; targetSdk
+// stays 35 so runtime behavior does not change.
 
 android {
     namespace = "dev.glennpray.wake"
-    compileSdk = 35
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

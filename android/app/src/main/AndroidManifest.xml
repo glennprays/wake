@@ -42,7 +42,7 @@
 
     <application
         android:label="wake"
-        android:name="${applicationName}"
+        android:name=".WakeApplication"
         android:icon="@mipmap/ic_launcher">
         <activity
             android:name=".MainActivity"
@@ -80,6 +80,21 @@
              setWarningNotificationOnKill copy). Required by the `alarm` package's
              INSTALL-ANDROID Step 4; not declared in the plugin's own manifest. -->
         <service android:name="com.gdelataillade.alarm.services.NotificationOnKillService" />
+
+        <!-- Reconcile the schedule when wall-clock time, the zone, the app or
+             the exact-alarm permission changes. DATE_CHANGED is deliberately
+             absent: it is not on the implicit-broadcast exemption list, so a
+             manifest receiver never gets it on API 26+. Boot is covered by the
+             plugin's BootReceiver: it starts the process, which starts the
+             engine (WakeApplication), which reconciles. -->
+        <receiver android:name=".SystemEventReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+                <action android:name="android.intent.action.TIME_SET"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/>
+            </intent-filter>
+        </receiver>
 
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
