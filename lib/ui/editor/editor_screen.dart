@@ -13,7 +13,7 @@
 /// override so it stays grayscale-at-rest (white accent, surface background).
 /// We chose this over a custom wheel because Flutter's M3 picker handles
 /// accessibility and input modes out of the box, and the override keeps the
-/// design token contract.
+/// design token contract. It opens in typing mode; the dial is one tap away.
 library;
 
 import 'package:flutter/material.dart';
@@ -205,6 +205,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     return showTimePicker(
       context: ctx,
       initialTime: initial,
+      initialEntryMode: TimePickerEntryMode.input,
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
@@ -221,6 +222,15 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
               dialBackgroundColor: tok.bgNight,
               dialHandColor: tok.accent,
               entryModeIconColor: tok.dormant,
+              // The picker defaults to textTheme.displayLarge — our 90 px ring
+              // time — which overflows the hour/minute boxes (one digit shows).
+              hourMinuteTextStyle: const TextStyle(
+                fontFamily: 'ClashDisplay',
+                fontWeight: FontWeight.w600,
+                fontSize: 44,
+                fontFeatures: tok.tabularFigures,
+                height: 1.0,
+              ),
               cancelButtonStyle: TextButton.styleFrom(
                 foregroundColor: tok.label,
               ),

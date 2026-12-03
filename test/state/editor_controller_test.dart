@@ -515,15 +515,14 @@ void main() {
   // ─── canSave ─────────────────────────────────────────────────────────────
 
   group('canSave', () {
-    test('false when name is empty', () async {
+    test('true without a name once an alarm exists', () async {
       final repo = await _openRepo('can_save_name');
       final container = _makeContainer(repo: repo, scheduler: FakeAlarmScheduler());
       final editor = await _loadEditor(container);
 
       await editor.addAlarm(360);
 
-      expect(editor.canSave, isFalse,
-          reason: 'canSave must be false without a name');
+      expect(editor.canSave, isTrue);
     });
 
     test('false when alarm list is empty', () async {
@@ -548,16 +547,16 @@ void main() {
       expect(editor.canSave, isTrue);
     });
 
-    test('false when name is only whitespace', () async {
+    test('a blank name saves as the default name', () async {
       final repo = await _openRepo('can_save_ws');
       final container = _makeContainer(repo: repo, scheduler: FakeAlarmScheduler());
       final editor = await _loadEditor(container);
 
       editor.setName('   ');
       await editor.addAlarm(360);
+      await editor.save();
 
-      expect(editor.canSave, isFalse,
-          reason: 'whitespace-only name must not satisfy canSave');
+      expect(repo.getAll().single.name, GroupEditorController.defaultName);
     });
   });
 

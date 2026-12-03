@@ -70,13 +70,14 @@ class GroupEditorController extends _$GroupEditorController {
   /// invoking any mutation, otherwise [StateError] is thrown.
   AlarmGroup get draft => state.requireValue;
 
-  /// Whether the draft can be saved.
-  ///
-  /// Requires a non-empty, non-whitespace name and at least one alarm.
+  /// Name given to a sequence saved without one.
+  static const defaultName = 'Wake sequence';
+
+  /// Whether the draft can be saved: it needs at least one alarm. A blank
+  /// name is fine — [save] falls back to [defaultName].
   bool get canSave {
     if (!state.hasValue) return false;
-    final d = state.requireValue;
-    return d.name.trim().isNotEmpty && d.alarms.isNotEmpty;
+    return state.requireValue.alarms.isNotEmpty;
   }
 
   // ─── Sequence generator ────────────────────────────────────────────────────
@@ -235,7 +236,8 @@ class GroupEditorController extends _$GroupEditorController {
   /// - **Existing group**: calls [GroupList.updateGroup], which preserves
   ///   every alarm's [Alarm.osAlarmId] and stamps [AlarmGroup.updatedAt].
   Future<void> save() async {
-    final d = draft;
+    final name = draft.name.trim();
+    final d = draft.copyWith(name: name.isEmpty ? defaultName : name);
     final notifier = ref.read(groupListProvider.notifier);
     if (_groupId == null) {
       await notifier.addGroup(d);

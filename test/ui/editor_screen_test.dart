@@ -5,7 +5,7 @@
 ///   2.  Generate sequence button and "+ add alarm" are visible.
 ///   3.  Dismissing an alarm row removes it from the list.
 ///   4.  Selecting Wake-proof reveals Math | Shake | Scan.
-///   5.  SAVE is inactive when name is empty.
+///   5.  SAVE with a blank name saves as the default name.
 ///   6.  SAVE is inactive when alarms list is empty.
 ///   7.  SAVE persists the draft when name + alarms are present.
 ///   8.  Editing a Wake-proof group shows the type row on load.
@@ -39,6 +39,7 @@ import 'package:wake/services/fake_alarm_scheduler.dart';
 import 'package:wake/state/alarm_repository_provider.dart';
 import 'package:wake/state/alarm_scheduler_provider.dart';
 import 'package:wake/state/clock_provider.dart';
+import 'package:wake/state/editor_controller.dart';
 import 'package:wake/theme/app_theme.dart';
 import 'package:wake/ui/editor/editor_screen.dart';
 import 'package:wake/ui/widgets/day_picker.dart';
@@ -263,6 +264,45 @@ void main() {
     expect(find.text('+ add alarm'), findsOneWidget);
   });
 
+  testWidgets('a typed start time drives the generated sequence',
+      (tester) async {
+    late AlarmRepository repo;
+    late Directory dir;
+
+    await tester.runAsync(() async {
+      final r = await _openRepo('typed_time');
+      repo = r.repo;
+      dir = r.dir;
+    });
+
+    addTearDown(() async {
+      await repo.close();
+      try {
+        await dir.delete(recursive: true);
+      } catch (_) {}
+    });
+
+    _useWideViewport(tester);
+    await tester.pumpWidget(_wrap(repo: repo));
+    await _settle(tester);
+
+    // START opens the picker in typing mode: hour and minute are text fields.
+    await tester.tap(find.text('06:00'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter time'), findsOneWidget);
+
+    final fields = find.descendant(
+      of: find.byType(Dialog),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(fields.at(0), '5');
+    await tester.enterText(fields.at(1), '45');
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('05:45'), findsOneWidget);
+  });
+
   // ── 3. Dismissing an alarm row removes it ────────────────────────────────
 
   testWidgets('dismissing an alarm row removes it', (tester) async {
@@ -350,41 +390,20 @@ void main() {
     expect(find.text('Scan'), findsOneWidget);
   });
 
-  // ── 5. SAVE inactive when name is empty ───────────────────────────────────
+  // ── 5. SAVE with a blank name uses the default name ──────────────────────
 
-  testWidgets('SAVE is inactive when name is empty', (tester) async {
-    late AlarmRepository repo;
-    late Directory dir;
-
-    await tester.runAsync(() async {
-      final r = await _openRepo('save_no_name');
-      repo = r.repo;
-      dir = r.dir;
-      // Group has alarms but an empty name — canSave = false.
-      await repo.upsert(_makeGroup(name: ''));
-    });
-
-    addTearDown(() async {
-      await repo.close();
-      try {
-        await dir.delete(recursive: true);
-      } catch (_) {}
-    });
+  testWidgets('SAVE with a blank name saves as the default name',
+      (tester) async {
+    // In-memory repo: Hive writes deadlock inside fakeAsync (see test 7).
+    final repo = _InMemoryAlarmRepository()..seed(_makeGroup(name: ''));
 
     await tester.pumpWidget(_wrap(repo: repo, groupId: 'g1'));
     await _settle(tester);
 
-    // Tap SAVE — should be a no-op because name is empty.
     await tester.tap(find.text('SAVE'));
     await _settle(tester);
 
-    // Original group is unchanged (name still empty); no new save happened.
-    List<AlarmGroup> groups = [];
-    await tester.runAsync(() async {
-      groups = repo.getAll();
-    });
-    expect(groups.length, 1);
-    expect(groups.first.name, '');
+    expect(repo.getAll().single.name, GroupEditorController.defaultName);
   });
 
   // ── 6. SAVE inactive when alarms list is empty ────────────────────────────
