@@ -177,4 +177,22 @@ void main() {
 
     expect(r.timer.lastDuration, const Duration(seconds: 120));
   });
+
+  test('two nags released together: newest shows, survives the old one ending',
+      () async {
+    final r = await _rig();
+    r.s.emitRinging([_ring(1, 'a1', minute: 0), _ring(2, 'a2', minute: 7)]);
+    await _settle();
+    expect(r.c.read(ringingControllerProvider)!.alarm.id, 'a2');
+    expect(r.s.stopCalls, contains(1));
+
+    // The older one is reported stopped; the newer one keeps ringing.
+    r.s.emitRinging([_ring(2, 'a2', minute: 7)]);
+    await _settle();
+
+    final session = r.c.read(ringingControllerProvider);
+    expect(session, isNotNull);
+    expect(session!.isActive, isTrue);
+    expect(session.ringingOsAlarmId, 2);
+  });
 }

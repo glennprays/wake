@@ -431,4 +431,14 @@ void main() {
       });
     });
   });
+
+  test('a double tap on SNOOZE snoozes once', () async {
+    final (:container, :scheduler, :timerFactory) = _makeRig();
+    final notifier = container.read(ringingControllerProvider.notifier);
+    notifier.present(group: _group, firingAlarmId: 'alarm1');
+
+    await Future.wait([notifier.snooze(), notifier.snooze()]);
+
+    expect(scheduler.snoozeCalls, hasLength(1));
+  });
 }

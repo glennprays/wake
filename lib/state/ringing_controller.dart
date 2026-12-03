@@ -119,6 +119,10 @@ class RingingSession {
 class RingingController extends _$RingingController {
   Timer? _silenceTimer;
 
+  /// Set while a stop / snooze / stop-all is in flight, so a double tap (or a
+  /// challenge completing twice) acts once.
+  bool _busy = false;
+
   @override
   RingingSession? build() => null;
 
@@ -176,23 +180,21 @@ class RingingController extends _$RingingController {
   /// Silences the currently-ringing OS alarm through the scheduler before
   /// clearing state — the `alarm` plugin keeps the foreground-service audio
   /// playing until the alarm is explicitly stopped.
-  Future<void> stop() async {
-    final session = state;
-    if (session == null) return;
-    _cancelTimer();
-    final scheduler = await ref.read(alarmSchedulerProvider.future);
-    await scheduler.stop(session.ringingOsAlarmId);
-    state = null;
-  }
+  Future<void> stop() => _once(() async {
+        final session = state;
+        if (session != null) await _stopNow(session);
+      });
 
   /// Re-fires the current alarm once at `now + group.snoozeDuration`.
   ///
   /// The chain keeps running underneath. [RingingSession.snoozed] is set to
   /// true so the UI can show a "snoozed" chip.
-  Future<void> snooze() async {
+  Future<void> snooze() => _once(_snooze);
+
+  Future<void> _snooze() async {
     final session = state;
     if (session == null) return;
-    if (session.isTest) return stop();
+    if (session.isTest) return _stopNow(session);
 
     // The alarm is handled (snoozed), not ignored — cancel the auto-silence
     // timer so it can't later mark this session `missed`.
@@ -214,10 +216,12 @@ class RingingController extends _$RingingController {
   /// Session ends. A repeating group skips the rest of today and stays armed;
   /// a one-shot group is disarmed ([GroupList.stopRemaining]). Build-spec §4
   /// "Stop all remaining".
-  Future<void> stopAllRemaining() async {
+  Future<void> stopAllRemaining() => _once(_stopAllRemaining);
+
+  Future<void> _stopAllRemaining() async {
     final session = state;
     if (session == null) return;
-    if (session.isTest) return stop();
+    if (session.isTest) return _stopNow(session);
 
     _cancelTimer();
     await ref.read(groupListProvider.notifier).stopRemaining(session.group);
@@ -248,6 +252,26 @@ class RingingController extends _$RingingController {
   Future<void> _silence(int osAlarmId) async {
     final scheduler = await ref.read(alarmSchedulerProvider.future);
     await scheduler.stop(osAlarmId);
+  }
+
+  /// Runs [action] unless another user action is already in flight.
+  Future<void> _once(Future<void> Function() action) async {
+    if (_busy) return;
+    _busy = true;
+    try {
+      await action();
+    } finally {
+      _busy = false;
+    }
+  }
+
+  /// Silences [session]'s OS alarm and ends the session. For callers already
+  /// inside [_once].
+  Future<void> _stopNow(RingingSession session) async {
+    _cancelTimer();
+    final scheduler = await ref.read(alarmSchedulerProvider.future);
+    await scheduler.stop(session.ringingOsAlarmId);
+    state = null;
   }
 
   void _cancelTimer() {

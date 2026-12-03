@@ -73,11 +73,14 @@ Future<void> ringCoordinator(Ref ref) async {
       return;
     }
 
-    final active = ref.read(ringingControllerProvider);
-    if (active != null &&
-        active.isActive &&
-        active.ringingOsAlarmId != top.osAlarmId) {
-      await scheduler.stop(active.ringingOsAlarmId);
+    // One sound at a time: every other ringing alarm stops, including ones
+    // that arrived in the same update (an OEM freezer can release several
+    // held nags at once).
+    for (final other in list) {
+      if (other.osAlarmId != top.osAlarmId) {
+        presented.add(other.osAlarmId);
+        await scheduler.stop(other.osAlarmId);
+      }
     }
     controller.present(
       group: group,

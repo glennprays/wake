@@ -642,4 +642,30 @@ void main() {
     // The DayPicker widget is in the tree.
     expect(find.byType(DayPicker), findsOneWidget);
   });
+
+  testWidgets('tapping Add name names an alarm and SAVE keeps it',
+      (tester) async {
+    // In-memory repo: Hive writes deadlock inside fakeAsync (see test 7).
+    final repo = _InMemoryAlarmRepository()..seed(_makeGroup());
+    _useWideViewport(tester);
+    await tester.pumpWidget(_wrap(repo: repo, groupId: 'g1'));
+    await _settle(tester);
+
+    await tester.tap(find.byKey(const ValueKey('alarm_name_a1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Alarm name'), findsOneWidget);
+
+    await tester.enterText(
+      find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)),
+      'Shower',
+    );
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Shower'), findsOneWidget);
+
+    await tester.tap(find.text('SAVE'));
+    await _settle(tester);
+    final saved = repo.getAll().single.alarms.firstWhere((a) => a.id == 'a1');
+    expect(saved.label, 'Shower');
+  });
 }

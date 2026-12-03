@@ -159,6 +159,31 @@ void main() {
     });
   });
 
+  group('alarm names', () {
+    test('a named alarm puts its name in the notification body', () {
+      final t = DateTime.utc(2024, 1, 1);
+      final g = AlarmGroup(
+        id: 'g1',
+        name: 'Morning',
+        alarms: const [
+          Alarm(id: 'a1', osAlarmId: 1, timeMinutes: 360, order: 0, label: 'Shower'),
+          Alarm(id: 'a2', osAlarmId: 2, timeMinutes: 367, order: 1),
+        ],
+        createdAt: t,
+        updatedAt: t,
+      );
+      ScheduledAlarm at(String id) => ScheduledAlarm(
+            osAlarmId: 1,
+            fireAtUtc: DateTime.utc(2024, 6, 1),
+            groupId: 'g1',
+            alarmId: id,
+          );
+      expect(toAlarmSettings(at('a1'), g).notificationSettings.body, 'Shower');
+      expect(toAlarmSettings(at('a2'), g).notificationSettings.body,
+          'Time to get up');
+    });
+  });
+
   group('toTestAlarmSettings', () {
     test('uses the reserved test id and a test payload', () {
       final fireAt = DateTime.utc(2024, 6, 1, 13, 0, 2);

@@ -158,6 +158,20 @@ class GroupEditorController extends _$GroupEditorController {
     state = AsyncData(d.copyWith(alarms: alarms));
   }
 
+  /// Names the alarm identified by [alarmId]. A blank [label] removes the
+  /// name.
+  void setAlarmLabel(String alarmId, String label) {
+    final trimmed = label.trim();
+    final d = draft;
+    final alarms = d.alarms.map((a) {
+      if (a.id != alarmId) return a;
+      return trimmed.isEmpty
+          ? a.copyWith(clearLabel: true)
+          : a.copyWith(label: trimmed);
+    }).toList();
+    state = AsyncData(d.copyWith(alarms: alarms));
+  }
+
   /// Moves the alarm at [oldIndex] to [newIndex], then re-assigns contiguous
   /// [Alarm.order] values.
   ///

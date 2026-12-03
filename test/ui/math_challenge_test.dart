@@ -248,4 +248,48 @@ void main() {
       expect(scheduler.stopAllRemainingCalls.first.id, 'g-math');
     });
   });
+
+  // ── Regression: a partial answer never closes the screen ──────────────────
+
+  testWidgets('typing the first digit of a two-digit answer keeps it open',
+      (tester) async {
+    // Seed 178 generates "40 - 28 =", answer 12.
+    const seed = 178;
+    expect(generateMathChallenge(Random(seed)).answer, 12);
+    final scheduler = FakeAlarmScheduler();
+    final container = await _present(tester, scheduler, FakeTimerFactory(),
+        seed: seed);
+
+    await tester.tap(find.byKey(const ValueKey('math_key_1')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(container.read(ringingControllerProvider), isNotNull);
+    expect(scheduler.stopCalls, isEmpty);
+    expect(find.text('40 - 28 ='), findsOneWidget);
+    expect(find.text('1'), findsWidgets);
+  });
+
+  testWidgets('a wrong full answer clears and the right one still stops',
+      (tester) async {
+    const seed = 178; // "40 - 28 =", answer 12
+    final scheduler = FakeAlarmScheduler();
+    final container = await _present(tester, scheduler, FakeTimerFactory(),
+        seed: seed);
+
+    for (final k in ['1', '3']) {
+      await tester.tap(find.byKey(ValueKey('math_key_$k')));
+      await tester.pump();
+    }
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(container.read(ringingControllerProvider), isNotNull);
+    expect(scheduler.stopCalls, isEmpty);
+
+    for (final k in ['1', '2']) {
+      await tester.tap(find.byKey(ValueKey('math_key_$k')));
+      await tester.pump();
+    }
+    await tester.pump();
+    expect(scheduler.stopCalls, hasLength(1));
+  });
 }

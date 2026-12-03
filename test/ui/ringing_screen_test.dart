@@ -432,4 +432,23 @@ void main() {
       expect(find.text('SNOOZE 5'), findsOneWidget);
     });
   });
+
+  testWidgets('a named alarm shows its name while ringing', (tester) async {
+    final base = _testGroup();
+    final group = base.copyWith(
+      alarms: [
+        for (final a in base.alarms)
+          a.id == 'a2' ? a.copyWith(label: 'Shower') : a,
+      ],
+    );
+    await _present(
+      tester,
+      FakeAlarmScheduler(),
+      FakeTimerFactory(),
+      group: group,
+      alarmId: 'a2',
+    );
+
+    expect(find.text('Shower'), findsOneWidget);
+  });
 }

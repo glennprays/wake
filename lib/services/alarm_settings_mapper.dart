@@ -108,7 +108,7 @@ AlarmSettings toAlarmSettings(ScheduledAlarm scheduled, AlarmGroup group) {
     allowSameSecondScheduling: true,
     androidAlarmClock: true,
     volumeSettings: _volumeSettingsFor(group, scheduled.alarmId),
-    notificationSettings: _notificationSettingsFor(group),
+    notificationSettings: _notificationSettingsFor(group, scheduled.alarmId),
     payload: encodeRingPayload(
       groupId: scheduled.groupId,
       alarmId: scheduled.alarmId,
@@ -171,11 +171,15 @@ VolumeSettings _volumeSettingsFor(AlarmGroup group, String alarmId) {
   return VolumeSettings.fixed(volume: volume);
 }
 
-NotificationSettings _notificationSettingsFor(AlarmGroup group) {
+NotificationSettings _notificationSettingsFor(AlarmGroup group, String alarmId) {
   final wakeProof = group.dismissMode == DismissMode.wakeProof;
+  String? label;
+  for (final a in group.alarms) {
+    if (a.id == alarmId) label = a.label;
+  }
   return NotificationSettings(
     title: group.name,
-    body: 'Time to get up',
+    body: label ?? 'Time to get up',
     stopButton: wakeProof ? null : 'Stop',
     androidStopAlarmOnDismiss: !wakeProof,
   );

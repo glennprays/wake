@@ -106,7 +106,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       minute: _startMinutes % 60,
     );
     final picked = await _showDarkTimePicker(context, initial);
-    if (picked != null) {
+    if (picked != null && mounted) {
       setState(() {
         _startMinutes = picked.hour * 60 + picked.minute;
       });
@@ -120,7 +120,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       min: 1,
       max: 120,
     );
-    if (v != null) setState(() => _intervalMinutes = v);
+    if (v != null && mounted) setState(() => _intervalMinutes = v);
   }
 
   Future<void> _pickCount() async {
@@ -130,7 +130,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       min: 1,
       max: 20,
     );
-    if (v != null) setState(() => _count = v);
+    if (v != null && mounted) setState(() => _count = v);
   }
 
   Future<void> _addAlarm() async {
@@ -139,15 +139,28 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       minute: _startMinutes % 60,
     );
     final picked = await _showDarkTimePicker(context, initial);
-    if (picked != null) {
+    if (picked != null && mounted) {
       await _notifier.addAlarm(picked.hour * 60 + picked.minute);
     }
+  }
+
+  Future<void> _editAlarmLabel(Alarm alarm) async {
+    final result = await showDialog<String>(
+      context: context,
+      builder: (_) => _TextEntryDialog(
+        title: 'Alarm name',
+        initial: alarm.label ?? '',
+        hint: 'e.g. Feet on the floor',
+        maxLength: 40,
+      ),
+    );
+    if (result != null && mounted) _notifier.setAlarmLabel(alarm.id, result);
   }
 
   Future<void> _editAlarmTime(Alarm alarm) async {
     final initial = TimeOfDay(hour: alarm.hour, minute: alarm.minute);
     final picked = await _showDarkTimePicker(context, initial);
-    if (picked != null) {
+    if (picked != null && mounted) {
       _notifier.updateAlarmTime(alarm.id, picked.hour * 60 + picked.minute);
     }
   }
@@ -162,7 +175,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
         currentMinutes: current.inMinutes,
       ),
     );
-    if (v != null) _notifier.setSnoozeDuration(Duration(minutes: v));
+    if (v != null && mounted) _notifier.setSnoozeDuration(Duration(minutes: v));
   }
 
   Future<void> _pickRingDuration(Duration current) async {
@@ -178,7 +191,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
         unit: 'seconds',
       ),
     );
-    if (v != null) _notifier.setRingDuration(Duration(seconds: v));
+    if (v != null && mounted) _notifier.setRingDuration(Duration(seconds: v));
   }
 
   Future<void> _openSoundPicker(String soundId) async {
@@ -252,50 +265,19 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     required int min,
     required int max,
   }) async {
-    final ctrl = TextEditingController(text: initial.toString());
-    return showDialog<int>(
+    final text = await showDialog<String>(
       context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          backgroundColor: tok.surface,
-          title: Text(label, style: tok.titleStyle()),
-          content: TextField(
-            controller: ctrl,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            autofocus: true,
-            style: tok.bodyStyle(size: 15, color: tok.text),
-            cursorColor: tok.accent,
-            decoration: InputDecoration(
-              enabledBorder: OutlineInputBorder(
-                borderSide: BorderSide(color: tok.border12),
-                borderRadius: BorderRadius.circular(tok.radius8),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderSide: BorderSide(color: tok.border16),
-                borderRadius: BorderRadius.circular(tok.radius8),
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: Text('Cancel',
-                  style: tok.buttonStyle(size: 13, color: tok.label)),
-            ),
-            TextButton(
-              onPressed: () {
-                final v = int.tryParse(ctrl.text);
-                if (v != null && v >= min && v <= max) {
-                  Navigator.of(ctx).pop(v);
-                }
-              },
-              child: Text('OK', style: tok.buttonStyle(size: 13)),
-            ),
-          ],
-        );
-      },
+      builder: (_) => _TextEntryDialog(
+        title: label,
+        initial: initial.toString(),
+        numeric: true,
+        accept: (v) {
+          final n = int.tryParse(v);
+          return n != null && n >= min && n <= max;
+        },
+      ),
     );
+    return text == null ? null : int.tryParse(text);
   }
 
   static String _formatMinutes(int minutes) {
@@ -541,6 +523,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                 alarm: alarm,
                 index: index,
                 onTap: () => _editAlarmTime(alarm),
+                onNameTap: () => _editAlarmLabel(alarm),
                 onDelete: () => _notifier.removeAlarm(alarm.id),
               );
             },
@@ -762,12 +745,18 @@ class _AlarmRow extends StatelessWidget {
     required this.alarm,
     required this.index,
     required this.onTap,
+    required this.onNameTap,
     required this.onDelete,
   });
 
   final Alarm alarm;
   final int index;
+
+  /// Edits the time.
   final VoidCallback onTap;
+
+  /// Edits the alarm's name.
+  final VoidCallback onNameTap;
   final VoidCallback onDelete;
 
   @override
@@ -809,7 +798,29 @@ class _AlarmRow extends StatelessWidget {
                   height: 1.0,
                 ),
               ),
-              const Spacer(),
+              // Name: tap to set or change it.
+              Expanded(
+                child: GestureDetector(
+                  onTap: onNameTap,
+                  behavior: HitTestBehavior.opaque,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 16,
+                    ),
+                    child: Text(
+                      alarm.label ?? 'Add name',
+                      key: ValueKey('alarm_name_${alarm.id}'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: tok.bodyStyle(
+                        size: 14,
+                        color: alarm.label == null ? tok.dormant : tok.label,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
               // Drag handle
               ReorderableDragStartListener(
                 index: index,
@@ -1006,6 +1017,97 @@ class _ErrorScaffold extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+// ─── Text entry dialog ────────────────────────────────────────────────────────
+
+/// A one-field dialog that owns its [TextEditingController], so the
+/// controller is disposed only after the dialog's exit animation (disposing
+/// it right after `showDialog` returns crashes the closing frame).
+///
+/// Pops with the entered text on OK or submit, when [accept] allows it; pops
+/// with null on Cancel.
+class _TextEntryDialog extends StatefulWidget {
+  const _TextEntryDialog({
+    required this.title,
+    required this.initial,
+    this.hint,
+    this.maxLength,
+    this.numeric = false,
+    this.accept,
+  });
+
+  final String title;
+  final String initial;
+  final String? hint;
+  final int? maxLength;
+  final bool numeric;
+  final bool Function(String value)? accept;
+
+  @override
+  State<_TextEntryDialog> createState() => _TextEntryDialogState();
+}
+
+class _TextEntryDialogState extends State<_TextEntryDialog> {
+  late final TextEditingController _ctrl =
+      TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final value = _ctrl.text;
+    if (widget.accept?.call(value) ?? true) Navigator.of(context).pop(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: tok.surface,
+      title: Text(widget.title, style: tok.titleStyle()),
+      content: TextField(
+        controller: _ctrl,
+        autofocus: true,
+        maxLength: widget.maxLength,
+        keyboardType: widget.numeric ? TextInputType.number : null,
+        inputFormatters:
+            widget.numeric ? [FilteringTextInputFormatter.digitsOnly] : null,
+        textCapitalization: widget.numeric
+            ? TextCapitalization.none
+            : TextCapitalization.sentences,
+        style: tok.bodyStyle(size: 15, color: tok.text),
+        cursorColor: tok.accent,
+        decoration: InputDecoration(
+          hintText: widget.hint,
+          hintStyle: tok.bodyStyle(size: 15, color: tok.dormant),
+          counterStyle: tok.captionStyle(),
+          enabledBorder: OutlineInputBorder(
+            borderSide: const BorderSide(color: tok.border12),
+            borderRadius: BorderRadius.circular(tok.radius8),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderSide: const BorderSide(color: tok.border16),
+            borderRadius: BorderRadius.circular(tok.radius8),
+          ),
+        ),
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text('Cancel',
+              style: tok.buttonStyle(size: 13, color: tok.label)),
+        ),
+        TextButton(
+          onPressed: _submit,
+          child: Text('OK', style: tok.buttonStyle(size: 13)),
+        ),
+      ],
     );
   }
 }

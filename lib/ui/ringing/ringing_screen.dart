@@ -361,6 +361,17 @@ class _RingingContent extends StatelessWidget {
                       minute: alarm.minute,
                       controller: breatheCtrl,
                     ),
+                    // ── Alarm name, when set ──────────────────────────────
+                    if (alarm.label case final label?) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: tok.titleStyle(size: 18, color: tok.onDawnWarm),
+                      ),
+                    ],
                     const SizedBox(height: 10),
                     // ── Position copy ─────────────────────────────────────
                     _PositionCopy(session: session),

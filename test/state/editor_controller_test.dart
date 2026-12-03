@@ -756,4 +756,22 @@ void main() {
       expect(_draft(container).wakeProofType, WakeProofType.shake);
     });
   });
+
+  group('alarm names', () {
+    test('setAlarmLabel names one alarm and a blank name clears it', () async {
+      final repo = await _openRepo('alarm_label');
+      final container = _makeContainer(repo: repo, scheduler: FakeAlarmScheduler());
+      final editor = await _loadEditor(container);
+      await editor.addAlarm(360);
+      await editor.addAlarm(367);
+      final first = _draft(container).alarms.first.id;
+
+      editor.setAlarmLabel(first, '  Feet on the floor ');
+      expect(_draft(container).alarms.first.label, 'Feet on the floor');
+      expect(_draft(container).alarms.last.label, isNull);
+
+      editor.setAlarmLabel(first, '   ');
+      expect(_draft(container).alarms.first.label, isNull);
+    });
+  });
 }
